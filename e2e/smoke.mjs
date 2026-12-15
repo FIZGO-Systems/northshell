@@ -615,6 +615,59 @@ if (ssh.host && ssh.key && ssh.user) {
   })
 }
 
+await step('import from Royal TSX: preview, duplicates, skipped types, protected document', async () => {
+  // The native file dialog cannot be driven from here, so the main process answers it with a fixture.
+  const answerFileDialog = (name) =>
+    app.evaluate(({ dialog }, path) => {
+      dialog.e2eShowOpenDialog ??= dialog.showOpenDialog
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, join(root, 'test-fixtures', name))
+  const openImport = () => page.click('.sidebar-footer .btn:nth-child(4)')
+
+  await answerFileDialog('royal-sample.rtsz')
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const rows = await page.locator('.import-tree label.import-row').count()
+  if (rows !== 8) throw new Error(`expected 8 SSH connections in the preview, got ${rows}`)
+  const skipped = await page.locator('.import-skipped summary').innerText()
+  if (!skipped.includes('1 RDP') || !skipped.includes('1 VNC')) throw new Error(`skipped summary: ${skipped}`)
+  await page.waitForTimeout(300)
+  await shot('19-import-preview')
+  await page.click('.modal-foot .btn.primary')
+  await page.waitForSelector('.sidebar .session-row:has-text("web-01")', { timeout: 5000 })
+
+  const imported = JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.filter((s) => s.kind === 'ssh' && s.folder.startsWith('Connections'))
+  if (imported.length !== 8) throw new Error(`expected 8 imported sessions, got ${imported.length}`)
+  const web = imported.find((s) => s.name === 'web-01')
+  if (web.folder !== 'Connections / Production / Web' || web.port !== 2222 || web.username !== 'deploy' || web.keyPath !== '~/.ssh/id_deploy') {
+    throw new Error(`web-01 was imported as ${JSON.stringify(web)}`)
+  }
+  if (imported.some((s) => 'secret' in s)) throw new Error('an imported session carries a secret')
+  if (imported.find((s) => s.name === 'db-01').auth !== 'password') throw new Error('db-01 should ask for its password')
+
+  // The same document again: everything is already saved, so nothing is ticked.
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const duplicates = await page.locator('.import-row.is-duplicate').count()
+  if (duplicates !== 8) throw new Error(`expected 8 duplicates, got ${duplicates}`)
+  if (!(await page.locator('.modal-foot .btn.primary').isDisabled())) throw new Error('Import is enabled with nothing ticked')
+  await page.click('.import-row.is-duplicate >> nth=0')
+  if (await page.locator('.modal-foot .btn.primary').isDisabled()) throw new Error('a duplicate cannot be ticked by hand')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+
+  await answerFileDialog('royal-sample-encrypted.rtsz')
+  await openImport()
+  await page.waitForSelector('.modal .callout.danger', { timeout: 5000 })
+  if ((await page.locator('.import-tree').count()) !== 0) throw new Error('a protected document was previewed')
+  await shot('20-import-protected')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = dialog.e2eShowOpenDialog
+  })
+})
+
 await step('hover tooltip explains icon buttons', async () => {
   await page.hover('.titlebar-actions .icon-btn:nth-child(5)')
   await page.waitForSelector('.tooltip:has-text("Настройки")', { timeout: 3000 })
