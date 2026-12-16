@@ -6,6 +6,7 @@ import type { Client, SFTPWrapper } from 'ssh2'
 import type { FileAccessState, RemoteFile, SearchResult, SftpEntry, TransferDirection, TransferInfo } from '@shared/types'
 import { readRemoteFile, searchRemote, writeRemoteFile } from './fileOps'
 import { forceRemove } from './forceRemove'
+import { compressRemote, type ArchiveRun } from './remoteArchive'
 import { safeName, SftpFs, type RemoteFs, type RemoteStat } from './remoteFs'
 import { ShellFs } from './shellFs'
 
@@ -37,6 +38,7 @@ export class SftpService {
   private queues = new Map<string, Promise<void>>()
   /** Tabs whose user agreed to shell commands in place of SFTP. */
   private bypass = new Set<string>()
+  private archives = new Map<string, ArchiveRun>()
 
   constructor(
     private readonly clientFor: (tabId: string) => Client | undefined,
@@ -131,6 +133,36 @@ export class SftpService {
     const client = this.clientFor(tabId)
     if (!client) return Promise.reject(new Error('SSH session is not connected'))
     return searchRemote(client, dir, query)
+  }
+
+  /**
+   * Packs files and folders of `dir` into `dir/archive` (tar.gz) on the server. It does not wait
+   * in the transfer queue: the server does the work. Progress and the result are reported like a
+   * transfer's; `cancelArchive` with the transfer's id stops it.
+   */
+  compress(tabId: string, dir: string, names: readonly string[], archive: string): void {
+    const client = this.clientFor(tabId)
+    if (!client) throw new Error('SSH session is not connected')
+    let info: TransferInfo = { ...this.newInfo(tabId, 'archive', archive, '', posix.join(dir, archive), 0), state: 'running' }
+    const emit = (patch: Partial<TransferInfo>): void => {
+      info = { ...info, ...patch }
+      this.emitTransfer(info)
+    }
+    const run = compressRemote(client, dir, names, archive, (bytes) => emit({ transferred: bytes }))
+    this.archives.set(info.id, run)
+    emit({})
+    run.done
+      .then((outcome) =>
+        outcome.state === 'done'
+          ? emit({ state: 'done', total: outcome.size, transferred: outcome.size, warned: outcome.warned, finishedAt: Date.now() })
+          : emit({ state: 'cancelled', finishedAt: Date.now() })
+      )
+      .catch((err: unknown) => emit({ state: 'error', error: err instanceof Error ? err.message : String(err), finishedAt: Date.now() }))
+      .finally(() => this.archives.delete(info.id))
+  }
+
+  cancelArchive(id: string): void {
+    this.archives.get(id)?.cancel()
   }
 
   async mkdir(tabId: string, path: string): Promise<void> {

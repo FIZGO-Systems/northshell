@@ -121,7 +121,7 @@ export type Dialog =
       /** Called for the other button only — not when the dialog is dismissed without an answer. */
       onCancel?: () => void
     }
-  | { kind: 'input'; title: string; value: string; confirmLabel: string; onSubmit: (value: string) => void }
+  | { kind: 'input'; title: string; value: string; hint?: string; confirmLabel: string; onSubmit: (value: string) => void }
 
 const HISTORY = 60
 

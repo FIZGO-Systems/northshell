@@ -483,6 +483,13 @@ select.input {
   }
 }
 
+/* A line of explanation under the field of an input dialog. */
+.input-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-2);
+}
+
 /* ───────────── Toasts ───────────── */
 .toasts {
   position: fixed;

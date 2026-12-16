@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { isPlainFileName, suggestArchiveName, withArchiveExtension } from '@shared/archiveName'
 import { modeToOctal, parseOctal } from '@shared/fileMode'
 import type { SftpEntry } from '@shared/types'
 import { useT } from '../../lib/useT'
@@ -135,11 +136,32 @@ export function useFileActions(tabId: string, path: string | undefined, reload: 
       })
     }
 
+    /**
+     * Packs the items into one tar.gz next to them; the server does it, so it works for any size.
+     * `taken` are the names already in the folder, so that the offered name is a free one.
+     */
+    const compress = (items: SftpEntry[], taken: readonly string[]): void => {
+      if (!path || items.length === 0) return
+      const names = items.map((i) => i.name)
+      store().openDialog({
+        kind: 'input',
+        title: items.length === 1 ? t('compressTitleOne', { name: items[0].name }) : t('compressTitleMany', { n: items.length }),
+        value: suggestArchiveName(names, path, taken),
+        hint: t('compressHint'),
+        confirmLabel: t('compressAction'),
+        onSubmit: (value) => {
+          const archive = withArchiveExtension(value)
+          if (!isPlainFileName(archive) || names.includes(archive)) return store().toast({ kind: 'error', text: t('archiveBadName') })
+          api.compress(tabId, path, names, archive).catch(fail)
+        }
+      })
+    }
+
     const copyPaths = (items: SftpEntry[]): void => {
       void navigator.clipboard.writeText(items.map((i) => i.path).join('\n'))
       store().toast({ kind: 'info', text: t('copied') })
     }
 
-    return { download, upload, remove, forceRemove, mkdir, newFile, rename, chmod, openInEditor, copyPaths }
+    return { download, upload, remove, forceRemove, mkdir, newFile, rename, chmod, compress, openInEditor, copyPaths }
   }, [tabId, path, reload, t, confirmDelete])
 }

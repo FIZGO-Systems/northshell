@@ -81,12 +81,15 @@ function InputDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'input' }> })
         value={value}
         spellCheck={false}
         onFocus={(e) => {
-          const dot = e.target.value.lastIndexOf('.')
-          e.target.setSelectionRange(0, dot > 0 ? dot : e.target.value.length)
+          // The name without its extension, and `.tar.gz` is one extension.
+          const text = e.target.value
+          const dot = /\.tar\.\w+$/i.exec(text)?.index ?? text.lastIndexOf('.')
+          e.target.setSelectionRange(0, dot > 0 ? dot : text.length)
         }}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && value.trim() && submit()}
       />
+      {dialog.hint && <div className="input-hint">{dialog.hint}</div>}
     </Modal>
   )
 }

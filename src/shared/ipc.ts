@@ -43,6 +43,8 @@ export const IPC = {
   sftpCreateFile: 'sftp:create-file',
   sftpChmod: 'sftp:chmod',
   sftpSearch: 'sftp:search',
+  sftpCompress: 'sftp:compress',
+  sftpCancelArchive: 'sftp:cancel-archive',
 
   httpSend: 'http:send',
   httpCancel: 'http:cancel',

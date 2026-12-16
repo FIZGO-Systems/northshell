@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowUp,
   ClipboardCopy,
   Download,
@@ -70,8 +71,9 @@ export function SftpPanel({ tab }: { tab: Tab }) {
   const setSftpPath = useApp((s) => s.setSftpPath)
   const follow = useApp((s) => s.settings.sftpFollowTerminal)
   const terminalCwd = useApp((s) => s.terminalCwds[tab.id])
+  // Uploads and archives put new files on the server; a download does not.
   const doneUploads = useApp(
-    (s) => s.transfers.filter((x) => x.tabId === tab.id && x.direction === 'upload' && x.state === 'done').length
+    (s) => s.transfers.filter((x) => x.tabId === tab.id && x.direction !== 'download' && x.state === 'done').length
   )
   const [entries, setEntries] = useState<SftpEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -202,7 +204,7 @@ export function SftpPanel({ tab }: { tab: Tab }) {
 
   useEffect(() => {
     if ((doneUploads > 0 || revision > 0) && connected && usable) reload()
-  }, [doneUploads, revision]) // only refresh when an upload finishes or a file is saved
+  }, [doneUploads, revision]) // only refresh when an upload or an archive finishes or a file is saved
 
   // `cd` in the terminal moves the panel; browsing the panel never types into the terminal on its own.
   useEffect(() => {
@@ -289,6 +291,8 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     actions.upload([...e.dataTransfer.files].map((f) => window.xmt.app.pathForFile(f)).filter(Boolean))
   }
 
+  const compressSelected = (): void => actions.compress(selectedEntries, entries.map((e) => e.name))
+
   const single = selectedEntries.length === 1 ? selectedEntries[0] : null
   const menuItems: MenuEntry[] = [
     ...(single && !single.isDir
@@ -298,6 +302,7 @@ export function SftpPanel({ tab }: { tab: Tab }) {
       ? ([
           { label: t('download'), icon: <Download size={14} />, onClick: () => actions.download(selectedEntries, false) },
           { label: t('downloadTo'), icon: <FolderInput size={14} />, onClick: () => actions.download(selectedEntries, true) },
+          { label: t('compress'), icon: <Archive size={14} />, onClick: compressSelected },
           ...(single
             ? [
                 { label: t('rename'), icon: <Pencil size={14} />, onClick: () => actions.rename(single) },
@@ -410,6 +415,9 @@ export function SftpPanel({ tab }: { tab: Tab }) {
           onClick={() => actions.download(selectedEntries, false)}
         >
           <Download size={14} />
+        </button>
+        <button className="icon-btn sm" title={t('compress')} disabled={selectedEntries.length === 0} onClick={compressSelected}>
+          <Archive size={14} />
         </button>
         <button
           className={`icon-btn sm ${showHidden ? 'on' : ''}`}

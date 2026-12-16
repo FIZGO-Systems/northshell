@@ -88,6 +88,9 @@ const api = {
     chmod: (tabId: string, path: string, mode: number): Promise<void> => ipcRenderer.invoke(IPC.sftpChmod, tabId, path, mode),
     search: (tabId: string, dir: string, query: string): Promise<SearchResult> =>
       ipcRenderer.invoke(IPC.sftpSearch, tabId, dir, query),
+    compress: (tabId: string, dir: string, names: string[], archive: string): Promise<void> =>
+      ipcRenderer.invoke(IPC.sftpCompress, tabId, dir, names, archive),
+    cancelArchive: (transferId: string): Promise<void> => ipcRenderer.invoke(IPC.sftpCancelArchive, transferId),
     onTransfer: (cb: (info: TransferInfo) => void): (() => void) => listen(IPC.sftpTransfer, cb)
   },
   http: {

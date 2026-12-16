@@ -60,6 +60,7 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 - Upload by dragging files from Finder, download queue with progress, new file / folder, rename, delete, permissions (chmod).
 - **Servers without SFTP:** routers, NAS boxes and hardened hosts often have none. Northshell notices, asks once, and after a yes reaches the same files with shell commands over the SSH connection — as MobaXterm's SCP browser does. Names come from the shell itself, so spaces, quotes or line breaks in them are no problem; sizes and dates come from `stat`, or from `ls` where there is no `stat`. The answer is remembered per connection, and the panel heading reads SSH instead of SFTP.
 - **Force delete (rm -rf):** SFTP deletes a folder one request per file, which takes minutes for something like `node_modules`. Where the server also has a shell, the right-click menu of a folder offers one `rm -rf` on the server instead. It always asks first and shows the full path, and it deletes nothing unless the shell sees the very folder you picked over SFTP (same date, same names in it).
+- **Compress to tar.gz:** select folders or files and pack them into one archive next to them. The server's own `tar` does the work, so nothing is downloaded and size is no limit; the list shows how big the archive is so far and lets you stop it. An existing file is never replaced.
 
 **Server monitoring**
 - Status bar with CPU, memory, video memory (GPU), disk, network, load, uptime and users for the active connection.

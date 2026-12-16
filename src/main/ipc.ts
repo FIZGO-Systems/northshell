@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
+import { isPlainFileName, MAX_ARCHIVE_ITEMS } from '@shared/archiveName'
 import { parseCollectionFile, toPostmanCollection } from '@shared/httpImport'
 import type { SavedRequest } from '@shared/httpWorkspace'
 import { IPC } from '@shared/ipc'
@@ -43,6 +44,7 @@ interface IpcDeps {
 const id = z.string().min(1).max(128)
 const remotePath = z.string().min(1).max(4096)
 const absolutePath = remotePath.refine((p) => p.startsWith('/'), 'Path must be absolute')
+const fileName = z.string().min(1).max(255).refine(isPlainFileName, 'Not a usable file name')
 const quickTarget = z.object({
   host: z.string().min(1).max(255),
   port: z.number().int().min(1).max(65535),
@@ -251,6 +253,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.sftpSearch, (tabId, dir, query) =>
     deps.sftp.search(id.parse(tabId), absolutePath.parse(dir), z.string().min(1).max(200).parse(query))
   )
+  handle(IPC.sftpCompress, (tabId, dir, names, archive) =>
+    deps.sftp.compress(id.parse(tabId), absolutePath.parse(dir), z.array(fileName).min(1).max(MAX_ARCHIVE_ITEMS).parse(names), fileName.parse(archive))
+  )
+  handle(IPC.sftpCancelArchive, (transferId) => deps.sftp.cancelArchive(id.parse(transferId)))
   handle(IPC.sftpDownload, async (tabId, paths, ask) => {
     let target = downloadDir(deps)
     const win = deps.window()

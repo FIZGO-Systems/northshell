@@ -297,8 +297,9 @@ export interface SearchResult {
   truncated: boolean
 }
 
-export type TransferDirection = 'upload' | 'download'
-export type TransferState = 'queued' | 'running' | 'done' | 'error'
+/** `archive`: nothing is transferred — the server packs files into an archive next to them. */
+export type TransferDirection = 'upload' | 'download' | 'archive'
+export type TransferState = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface TransferInfo {
   id: string
@@ -311,6 +312,8 @@ export interface TransferInfo {
   transferred: number
   state: TransferState
   error?: string
+  /** An archive is complete, but tar had something to say: a file changed while it was read. */
+  warned?: boolean
   startedAt: number
   finishedAt?: number
 }
