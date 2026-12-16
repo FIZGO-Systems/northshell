@@ -12,7 +12,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   cursorBlink: true,
   scrollback: 10000,
   copyOnSelect: false,
-  rightClickPaste: true,
+  pasteOnRightClick: false,
   terminalBanner: false,
   outputHighlight: false,
   localShell: '',

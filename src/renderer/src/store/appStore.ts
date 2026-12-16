@@ -18,9 +18,14 @@ import type {
   TransferInfo,
   UpdateStatus
 } from '@shared/types'
+import { setRatio, type PaneLayout, type SplitDir } from '../lib/paneLayout'
+import { addGroup, addPane, moveGroup, removeTab as removeGroupedTab } from '../lib/tabGroups'
 
+/** One terminal. A tab of the tab bar is a group of them: one, or several after a split. */
 export interface Tab {
   id: string
+  /** The tab of the tab bar this terminal is shown in; its own id until it is a pane of a split. */
+  group: string
   title: string
   kind: 'local' | 'ssh' | 'http'
   target: OpenTarget
@@ -124,7 +129,12 @@ interface AppState {
   sessions: SessionConfig[]
   library: CommandLibrary
   tabs: Tab[]
+  /** The terminal that has the focus; file panel, monitor and status bar follow it. */
   activeId: string | null
+  /** How the panes of a split tab share its area, per group. */
+  layouts: Record<string, PaneLayout>
+  /** The pane each tab had focused last. */
+  groupFocus: Record<string, string>
   monitors: Record<string, MonitorHistory>
   transfers: TransferInfo[]
   prompts: PromptRequest[]
@@ -155,6 +165,9 @@ interface AppState {
   setSessions(sessions: SessionConfig[]): void
   setLibrary(library: CommandLibrary): void
   addTab(tab: Tab): void
+  /** Opens `tab` as a new pane next to (`row`) or below (`column`) the pane `besideId`. */
+  addPane(tab: Tab, besideId: string, dir: SplitDir): void
+  setPaneRatio(group: string, path: string, ratio: number): void
   updateTab(id: string, patch: Partial<Tab>): void
   removeTab(id: string): void
   setActive(id: string | null): void
@@ -190,6 +203,8 @@ export const useApp = create<AppState>((set) => ({
   library: { path: '', commands: [] },
   tabs: [],
   activeId: null,
+  layouts: {},
+  groupFocus: {},
   monitors: {},
   transfers: [],
   prompts: [],
@@ -214,13 +229,14 @@ export const useApp = create<AppState>((set) => ({
   setSettings: (settings) => set({ settings }),
   setSessions: (sessions) => set({ sessions }),
   setLibrary: (library) => set({ library }),
-  addTab: (tab) => set((s) => ({ tabs: [...s.tabs, tab], activeId: tab.id })),
+  addTab: (tab) => set((s) => addGroup(s, tab)),
+  addPane: (tab, besideId, dir) => set((s) => ({ ...addPane(s, tab, besideId, dir), findOpen: false })),
+  setPaneRatio: (group, path, ratio) =>
+    set((s) => (s.layouts[group] ? { layouts: { ...s.layouts, [group]: setRatio(s.layouts[group], path, ratio) } } : s)),
   updateTab: (id, patch) => set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) })),
   removeTab: (id) =>
     set((s) => {
-      const idx = s.tabs.findIndex((t) => t.id === id)
-      const tabs = s.tabs.filter((t) => t.id !== id)
-      const activeId = s.activeId === id ? (tabs[Math.min(idx, tabs.length - 1)]?.id ?? null) : s.activeId
+      const { tabs, activeId, layouts, groupFocus } = removeGroupedTab(s, id)
       const { [id]: _m, ...monitors } = s.monitors
       const { [id]: _p, ...sftpPaths } = s.sftpPaths
       const { [id]: _h, ...httpPanels } = s.httpPanels
@@ -230,6 +246,8 @@ export const useApp = create<AppState>((set) => ({
       return {
         tabs,
         activeId,
+        layouts,
+        groupFocus,
         monitors,
         monitorUsers,
         diskOwners,
@@ -239,14 +257,13 @@ export const useApp = create<AppState>((set) => ({
         transfers: s.transfers.filter((t) => t.tabId !== id || t.state === 'running')
       }
     }),
-  setActive: (activeId) => set({ activeId, findOpen: false }),
-  moveTab: (from, to) =>
+  setActive: (activeId) =>
     set((s) => {
-      const tabs = [...s.tabs]
-      const [moved] = tabs.splice(from, 1)
-      tabs.splice(to, 0, moved)
-      return { tabs }
+      const group = s.tabs.find((t) => t.id === activeId)?.group
+      return { activeId, findOpen: false, ...(activeId && group ? { groupFocus: { ...s.groupFocus, [group]: activeId } } : {}) }
     }),
+  // Positions are those of the tab bar: a split tab moves with all its panes.
+  moveTab: (from, to) => set((s) => ({ tabs: moveGroup(s.tabs, from, to) })),
   pushMonitor: (id, snapshot) =>
     set((s) => {
       const prev = s.monitors[id]
