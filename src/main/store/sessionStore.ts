@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl } from '@shared/httpEnv'
+import { MAX_FOLDER_LENGTH, normalizeFolder, rebaseFolder } from '@shared/sessionFolders'
 import { folderOfPath, type ImportedSession } from '@shared/sessionImport'
 import type { SessionConfig, SessionInput } from '@shared/types'
 import type { SshConfigHost } from '../ssh/sshConfig'
@@ -21,10 +22,16 @@ interface SessionsFile {
   sessions: StoredSession[]
 }
 
+/** Folders written before they could be nested may be spelled differently: `a/b` is `a / b`. */
+function folderOf(s: Pick<StoredSession, 'folder'>): string {
+  return typeof s.folder === 'string' ? normalizeFolder(s.folder) : ''
+}
+
 /** Sessions saved before HTTP environments existed have no kind and are SSH. */
 function toPublic({ secret, ...rest }: StoredSession): SessionConfig {
   return {
     ...rest,
+    folder: folderOf(rest),
     kind: rest.kind ?? 'ssh',
     baseUrl: rest.baseUrl ?? '',
     headers: rest.headers ?? '',
@@ -169,6 +176,43 @@ export class SessionStore {
   touch(id: string): void {
     const now = Date.now()
     this.persist(this.all().map((s) => (s.id === id ? { ...s, lastUsedAt: now, useCount: s.useCount + 1 } : s)))
+  }
+
+  /** Puts sessions into a folder; an empty folder takes them out of theirs. Returns how many moved. */
+  setFolder(ids: readonly string[], folder: string): number {
+    const target = normalizeFolder(folder)
+    if (target.length > MAX_FOLDER_LENGTH) throw new Error('The folder path is too long')
+    const wanted = new Set(ids)
+    let moved = 0
+    const next = this.all().map((s) => {
+      if (!wanted.has(s.id) || folderOf(s) === target) return s
+      moved++
+      return { ...s, folder: target }
+    })
+    if (moved > 0) this.persist(next)
+    return moved
+  }
+
+  /**
+   * Turns the folder `from` into `to` together with the folders below it: a rename, a move into
+   * another folder, or — when `to` is its parent — the removal of that level, which leaves the
+   * sessions one level up. Nothing changes when a path would become too long. Returns how many
+   * sessions moved.
+   */
+  moveFolder(from: string, to: string): number {
+    const source = normalizeFolder(from)
+    if (!source) return 0
+    let moved = 0
+    const next = this.all().map((s) => {
+      const current = folderOf(s)
+      const folder = rebaseFolder(current, source, to)
+      if (folder === current) return s
+      if (folder.length > MAX_FOLDER_LENGTH) throw new Error('The folder path is too long')
+      moved++
+      return { ...s, folder }
+    })
+    if (moved > 0) this.persist(next)
+    return moved
   }
 
   importHosts(hosts: SshConfigHost[], defaultUser: string): number {

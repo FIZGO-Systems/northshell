@@ -1,3 +1,4 @@
+import { folderLevelName, joinFolder, MAX_FOLDER_LENGTH, normalizeFolder } from './sessionFolders'
 import type { AuthMethod } from './types'
 
 /** Programs whose documents can be imported as sessions. */
@@ -8,8 +9,6 @@ export type ImportSource = (typeof IMPORT_SOURCES)[number]
 export const IMPORT_SOURCE_NAMES: Record<ImportSource, string> = { 'royal-tsx': 'Royal TSX' }
 
 export const MAX_IMPORT_SESSIONS = 5000
-export const MAX_FOLDER_LENGTH = 100
-const FOLDER_SEPARATOR = ' / '
 
 /** One connection read from a foreign document, already in Northshell terms. */
 export interface ImportedSession {
@@ -50,14 +49,10 @@ export type ImportFileResult =
   | { ok: true; source: ImportSource; fileName: string; sessions: ImportCandidate[]; skipped: SkippedItem[] }
   | { ok: false; source: ImportSource; fileName: string; error: ImportErrorCode }
 
-/** Northshell keeps one folder name per session, so a nested path becomes `Outer / Inner`. */
+/** A session keeps its folder as one path, so the levels are joined: `Outer / Inner`. */
 export function folderOfPath(path: readonly string[]): string {
-  return path
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(FOLDER_SEPARATOR)
-    .slice(0, MAX_FOLDER_LENGTH)
-    .trim()
+  const joined = joinFolder(path.map(folderLevelName).filter(Boolean))
+  return normalizeFolder(joined.slice(0, MAX_FOLDER_LENGTH))
 }
 
 /** Two sessions with the same key reach the same account on the same machine. */

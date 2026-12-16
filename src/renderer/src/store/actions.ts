@@ -15,9 +15,11 @@ import { parseCurlCommand } from '@shared/httpRequest'
 import { extractVariables, runTests } from '@shared/httpTests'
 import { fillRequest, withDynamicValues } from '@shared/httpVars'
 import type { HttpWorkspace, SavedRequest } from '@shared/httpWorkspace'
+import { listFolders, MAX_FOLDER_LENGTH, normalizeFolder } from '@shared/sessionFolders'
 import type { ImportSource } from '@shared/sessionImport'
 import { commandText, placeholders } from '@shared/snippets'
 import { makeT } from '../lib/i18n'
+import { folderMoveFits } from '../lib/sessionTree'
 import { errorMessage } from '../lib/util'
 import { registry } from '../terminal/registry'
 import { EMPTY_HTTP_PANEL, useApp, type HttpRunResult, type Tab } from './appStore'
@@ -132,6 +134,45 @@ export function activateRelative(delta: number): void {
 
 export async function reloadSessions(): Promise<void> {
   useApp.getState().setSessions(await api().sessions.list())
+}
+
+/** Puts sessions into a folder; an empty folder takes them out of theirs. */
+export async function moveSessionsToFolder(ids: string[], folder: string): Promise<void> {
+  try {
+    await api().sessions.setFolder(ids, folder)
+    await reloadSessions()
+  } catch (err) {
+    useApp.getState().toast({ kind: 'error', text: errorMessage(err) })
+  }
+}
+
+/**
+ * Turns the folder `from` into `to` with everything in it: a rename, a move, or the removal of a
+ * level. With `confirmMerge` it asks first when `to` is already a folder, since two folders that
+ * were merged cannot be told apart again. `onMoved` runs once the sessions are saved.
+ */
+export function moveSessionFolder(from: string, to: string, options: { confirmMerge?: boolean; onMoved?: () => void } = {}): void {
+  const store = useApp.getState()
+  const t = makeT(store.settings.language)
+  const target = normalizeFolder(to)
+  if (target === from) return
+  const folders = listFolders(store.sessions)
+  if (!folderMoveFits(folders, from, target)) {
+    store.toast({ kind: 'error', text: t('folderTooLong', { n: MAX_FOLDER_LENGTH }) })
+    return
+  }
+  const run = (): void => {
+    void api()
+      .sessions.moveFolder(from, target)
+      .then(() => {
+        options.onMoved?.()
+        return reloadSessions()
+      })
+      .catch((err: unknown) => useApp.getState().toast({ kind: 'error', text: errorMessage(err) }))
+  }
+  if (options.confirmMerge && folders.includes(target)) {
+    store.openDialog({ kind: 'confirm', text: t('mergeFoldersConfirm', { from, to: target }), confirmLabel: t('mergeFolders'), onConfirm: run })
+  } else run()
 }
 
 /** Asks for a document of another program and opens the import preview for it. */

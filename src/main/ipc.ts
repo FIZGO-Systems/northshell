@@ -19,13 +19,15 @@ import { parseSshConfig } from './ssh/sshConfig'
 import type { CommandStore } from './store/commandStore'
 import type { HttpStore } from './store/httpStore'
 import {
+  folderSchema,
   httpHistoryItemSchema,
   httpRequestSpecSchema,
   httpVarsSchema,
   importSourceSchema,
   importedCollectionSchema,
   importedSessionsSchema,
-  savedRequestInputSchema
+  savedRequestInputSchema,
+  sessionIdsSchema
 } from './store/schemas'
 import type { SessionStore } from './store/sessionStore'
 import type { SettingsStore } from './store/settingsStore'
@@ -125,6 +127,8 @@ export function registerIpc(deps: IpcDeps): void {
     return previewImport(importer, path, deps.sessions.list(), deps.settings.get().defaultUsername)
   })
   handle(IPC.sessionsImportApply, (sessions) => deps.sessions.importSessions(importedSessionsSchema.parse(sessions)))
+  handle(IPC.sessionsSetFolder, (ids, folder) => deps.sessions.setFolder(sessionIdsSchema.parse(ids), folderSchema.parse(folder)))
+  handle(IPC.sessionsMoveFolder, (from, to) => deps.sessions.moveFolder(folderSchema.parse(from), folderSchema.parse(to)))
 
   handle(IPC.commandsList, () => deps.commands.library())
   handle(IPC.commandsSave, (input) => deps.commands.save(input))

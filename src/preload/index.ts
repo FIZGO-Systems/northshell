@@ -39,7 +39,9 @@ const api = {
     importSshConfig: (): Promise<number> => ipcRenderer.invoke(IPC.sessionsImport),
     /** Asks for a document of another program and reads it. Null when the file dialog is cancelled. */
     importFile: (source: ImportSource): Promise<ImportFileResult | null> => ipcRenderer.invoke(IPC.sessionsImportFile, source),
-    importSessions: (sessions: ImportedSession[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsImportApply, sessions)
+    importSessions: (sessions: ImportedSession[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsImportApply, sessions),
+    setFolder: (ids: string[], folder: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsSetFolder, ids, folder),
+    moveFolder: (from: string, to: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsMoveFolder, from, to)
   },
   commands: {
     list: (): Promise<CommandLibrary> => ipcRenderer.invoke(IPC.commandsList),

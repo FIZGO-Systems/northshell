@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { connectionKey, folderOfPath, groupSkipped, MAX_FOLDER_LENGTH } from './sessionImport'
+import { MAX_FOLDER_LENGTH } from './sessionFolders'
+import { connectionKey, folderOfPath, groupSkipped } from './sessionImport'
 
 describe('folderOfPath', () => {
   it('joins nested folders into one name', () => {
@@ -10,6 +11,10 @@ describe('folderOfPath', () => {
 
   it('drops empty parts and outer spaces', () => {
     expect(folderOfPath(['  A ', '', '   ', 'B'])).toBe('A / B')
+  })
+
+  it('keeps a folder whose name has a slash as one level', () => {
+    expect(folderOfPath(['Ops', 'CI/CD'])).toBe('Ops / CI-CD')
   })
 
   it('never exceeds what a session folder may hold', () => {

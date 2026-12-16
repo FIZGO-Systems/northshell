@@ -668,6 +668,83 @@ await step('import from Royal TSX: preview, duplicates, skipped types, protected
   })
 })
 
+await step('session folders: nested tree, remembered collapse, moves by drag and by menu', async () => {
+  const folder = (path) => page.locator(`.sidebar .session-folder[data-folder="${path}"]`)
+  const header = (path) => folder(path).locator('> .sidebar-section')
+  const row = (name) => page.locator(`.sidebar .session-row:has-text("${name}")`)
+  const folderOf = (name) => JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.find((s) => s.name === name).folder
+  const waitForFolder = async (name, expected) => {
+    const until = Date.now() + 5000
+    while (folderOf(name) !== expected) {
+      if (Date.now() > until) throw new Error(`${name} is in "${folderOf(name)}", expected "${expected}"`)
+      await page.waitForTimeout(50)
+    }
+  }
+  const menu = (label) => page.click(`.ctx-menu button:has-text("${label}")`)
+
+  // The imported paths show as a tree, every folder open.
+  await folder('Connections / Production / Web').locator('.session-row:has-text("web-01")').waitFor({ timeout: 3000 })
+  const total = await header('Connections').locator('.count').innerText()
+  if (total !== '8') throw new Error(`Connections counts ${total} sessions, expected 8`)
+  await shot('21-session-folders')
+
+  // A collapsed folder stays collapsed after a reload; its neighbours stay open.
+  await header('Connections / Production').locator('button').first().click()
+  if ((await row('web-01').count()) !== 0 || (await row('db-01').count()) !== 0) throw new Error('a collapsed folder still shows its sessions')
+  await page.reload()
+  await row('lab-box').waitFor({ timeout: 10000 })
+  if ((await row('web-01').count()) !== 0) throw new Error('the collapsed folder opened again after a reload')
+  if ((await header('Connections / Production').locator('button').first().getAttribute('aria-expanded')) !== 'false') {
+    throw new Error('the collapsed folder is not marked as collapsed')
+  }
+  await header('Connections / Production').locator('button').first().click()
+  await row('web-01').waitFor({ timeout: 3000 })
+
+  // Drag a session onto another folder.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await waitForFolder('lab-box', 'Connections / Production / Web')
+  await folder('Connections / Production / Web').locator('.session-row:has-text("lab-box")').waitFor({ timeout: 3000 })
+
+  // Dropping it where it already is changes nothing.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await page.waitForTimeout(200)
+  if (folderOf('lab-box') !== 'Connections / Production / Web') throw new Error('a drop on the own folder moved the session')
+
+  // The menu moves a session into a new folder, typed with a slash for a subfolder.
+  await row('web-02').click({ button: 'right' })
+  await menu('Переместить в папку')
+  await page.waitForSelector('.folder-pick', { timeout: 3000 })
+  await page.fill('.modal input.input', 'Staging/EU')
+  await page.waitForSelector('.folder-pick-row.is-new', { timeout: 3000 })
+  await page.waitForTimeout(250)
+  await shot('22-move-to-folder')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Staging / EU')
+  await folder('Staging / EU').locator('.session-row:has-text("web-02")').waitFor({ timeout: 3000 })
+
+  // Drag a folder into a folder: it comes along with what is in it.
+  await header('Staging').dragTo(header('Connections / Lab'))
+  await waitForFolder('web-02', 'Connections / Lab / Staging / EU')
+
+  // Rename it; the subfolder follows.
+  await header('Connections / Lab / Staging').click({ button: 'right' })
+  await menu('Переименовать папку')
+  await page.fill('.modal input.input', 'Connections / Lab / Stage')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Connections / Lab / Stage / EU')
+
+  // Remove a level: the session is kept and moves one level up.
+  await header('Connections / Lab / Stage / EU').click({ button: 'right' })
+  await menu('Убрать папку')
+  await page.click('.modal-foot .btn.primary')
+  await waitForFolder('web-02', 'Connections / Lab / Stage')
+  await row('web-02').waitFor({ timeout: 3000 })
+
+  // Out of every folder: drop on the group of sessions without one.
+  await row('web-02').dragTo(header(''))
+  await waitForFolder('web-02', '')
+})
+
 await step('hover tooltip explains icon buttons', async () => {
   await page.hover('.titlebar-actions .icon-btn:nth-child(5)')
   await page.waitForSelector('.tooltip:has-text("Настройки")', { timeout: 3000 })

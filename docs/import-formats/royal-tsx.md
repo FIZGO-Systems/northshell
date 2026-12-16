@@ -204,7 +204,7 @@ It never needs a password value, so it decrypts nothing.
 | user | the login found through `CredentialMode`, else `user@` in `URI`, else the default user from Settings |
 | key file | the login's key path as written, else the connection's `PrivateKeyPath` |
 | authentication | key file → key; no key but a password element → password, with nothing stored, so the first connect asks; otherwise agent |
-| folder | the names of the Royal folders from the top down, joined with ` / ` |
+| folder | the names of the Royal folders from the top down, joined with ` / `, which the sidebar shows as nested folders; a `/` inside a name becomes `-` so that it does not start a level |
 
 Skipped, and listed in the preview with the reason: every other object type (counted per type), Telnet and serial
 connections, templates, connections without a host, connections that fail validation, and everything in the trash.

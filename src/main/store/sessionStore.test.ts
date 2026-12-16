@@ -137,3 +137,99 @@ describe('SessionStore — sessions imported from another program', () => {
     expect(existsSync(path)).toBe(false)
   })
 })
+
+describe('SessionStore — folders', () => {
+  function withSessions(folders: Record<string, string>): { store: SessionStore; path: string; ids: Record<string, string> } {
+    const { store, path } = setup()
+    const ids: Record<string, string> = {}
+    for (const [name, folder] of Object.entries(folders)) {
+      ids[name] = store.save({ ...base, kind: 'ssh', name, folder, host: `${name}.example.com`, port: 22 }).id
+    }
+    return { store, path, ids }
+  }
+  const folders = (store: SessionStore): Record<string, string> => Object.fromEntries(store.list().map((s) => [s.name, s.folder]))
+
+  it('saves a folder path in one spelling', () => {
+    const { store } = withSessions({ a: 'prod/web', b: '  prod /  web / ', c: ' lab ', d: ' / ' })
+    expect(folders(store)).toEqual({ a: 'prod / web', b: 'prod / web', c: 'lab', d: '' })
+  })
+
+  it('rejects a folder path that is too long once spelled out', () => {
+    const { store } = setup()
+    const save = (folder: string): unknown => store.save({ ...base, kind: 'ssh', name: 'x', folder, host: 'x.example.com', port: 22 })
+    expect(() => save('x'.repeat(101))).toThrow()
+    expect(() => save(`${'x'.repeat(49)}/${'y'.repeat(49)}`)).toThrow()
+    expect(() => save(`${'x'.repeat(48)}/${'y'.repeat(49)}`)).not.toThrow()
+  })
+
+  it('reads a folder written by an older version in the same spelling', () => {
+    const { store, path } = withSessions({ a: 'lab' })
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"lab"', '"prod/web"'))
+    expect(folders(store)).toEqual({ a: 'prod / web' })
+    expect(store.moveFolder('prod', 'live')).toBe(1)
+    expect(folders(store)).toEqual({ a: 'live / web' })
+  })
+
+  it('puts sessions into a folder and takes them out again', () => {
+    const { store, ids } = withSessions({ a: '', b: 'lab', c: 'prod' })
+    expect(store.setFolder([ids.a, ids.b], 'prod/web')).toBe(2)
+    expect(folders(store)).toEqual({ a: 'prod / web', b: 'prod / web', c: 'prod' })
+    expect(store.setFolder([ids.a], '')).toBe(1)
+    expect(folders(store)).toEqual({ a: '', b: 'prod / web', c: 'prod' })
+  })
+
+  it('counts only the sessions that really moved and ignores unknown ids', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: '' })
+    expect(store.setFolder([ids.a, ids.b, 'nope'], 'lab')).toBe(1)
+    expect(store.setFolder([ids.a, ids.b], 'lab')).toBe(0)
+    expect(() => store.setFolder([ids.a], 'x'.repeat(101))).toThrow()
+    expect(folders(store)).toEqual({ a: 'lab', b: 'lab' })
+  })
+
+  it('keeps everything else of a moved session, the secret included', () => {
+    const { store } = setup()
+    const saved = store.save({ ...base, kind: 'ssh', name: 'a', host: 'a.example.com', port: 2200, username: 'ops', secret: 'hunter2' })
+    store.setFolder([saved.id], 'lab')
+    expect(store.get(saved.id)).toMatchObject({ ...saved, folder: 'lab' })
+    expect(store.getSecret(saved.id)).toBe('hunter2')
+  })
+
+  it('renames a folder with the folders below it', () => {
+    const { store } = withSessions({ a: 'prod', b: 'prod / web', c: 'production', d: 'lab', e: '' })
+    expect(store.moveFolder('prod', 'live')).toBe(2)
+    expect(folders(store)).toEqual({ a: 'live', b: 'live / web', c: 'production', d: 'lab', e: '' })
+  })
+
+  it('moves a folder into another one and merges into a folder of the same name', () => {
+    const { store } = withSessions({ a: 'web', b: 'web / eu', c: 'prod / web', d: 'prod' })
+    expect(store.moveFolder('web', 'prod / web')).toBe(2)
+    expect(folders(store)).toEqual({ a: 'prod / web', b: 'prod / web / eu', c: 'prod / web', d: 'prod' })
+  })
+
+  it('removes a level and leaves its sessions one level up', () => {
+    const { store } = withSessions({ a: 'prod / web', b: 'prod / web / eu', c: 'prod', d: 'lab' })
+    expect(store.moveFolder('prod / web', 'prod')).toBe(2)
+    expect(folders(store)).toEqual({ a: 'prod', b: 'prod / eu', c: 'prod', d: 'lab' })
+    expect(store.moveFolder('prod', '')).toBe(3)
+    expect(folders(store)).toEqual({ a: '', b: 'eu', c: '', d: 'lab' })
+  })
+
+  it('changes nothing when a path would become too long', () => {
+    const deep = `inner / ${'y'.repeat(60)}`
+    const { store, path } = withSessions({ a: 'inner', b: deep })
+    const before = readFileSync(path, 'utf8')
+    expect(() => store.moveFolder('inner', `${'x'.repeat(40)} / inner`)).toThrow(/too long/)
+    expect(readFileSync(path, 'utf8')).toBe(before)
+    expect(folders(store)).toEqual({ a: 'inner', b: deep })
+  })
+
+  it('does nothing for a folder that does not exist or has no name', () => {
+    const { store, path } = withSessions({ a: 'lab', b: '' })
+    const before = readFileSync(path, 'utf8')
+    expect(store.moveFolder('nope', 'x')).toBe(0)
+    expect(store.moveFolder('', 'x')).toBe(0)
+    expect(store.moveFolder(' / ', 'x')).toBe(0)
+    expect(store.moveFolder('lab', 'lab')).toBe(0)
+    expect(readFileSync(path, 'utf8')).toBe(before)
+  })
+})
