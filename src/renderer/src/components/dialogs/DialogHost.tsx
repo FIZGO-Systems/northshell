@@ -107,6 +107,7 @@ export function DialogHost() {
           session={dialog.session}
           sessionKind={dialog.sessionKind}
           folder={dialog.folder}
+          focus={dialog.focus}
         />
       )
     case 'session-folder':

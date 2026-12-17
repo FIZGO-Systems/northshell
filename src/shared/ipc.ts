@@ -29,6 +29,9 @@ export const IPC = {
   termStatus: 'term:status',
   termCwd: 'term:cwd',
 
+  tunnelStatus: 'tunnel:status',
+  tunnelSet: 'tunnel:set',
+
   sftpList: 'sftp:list',
   sftpHome: 'sftp:home',
   sftpAccess: 'sftp:access',

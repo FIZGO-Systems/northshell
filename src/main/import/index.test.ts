@@ -135,6 +135,7 @@ describe('previewImport', () => {
     baseUrl: '',
     headers: '',
     insecure: false,
+    tunnels: [],
     hasSecret: false,
     createdAt: 0,
     lastUsedAt: 0,
