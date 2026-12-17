@@ -615,6 +615,136 @@ if (ssh.host && ssh.key && ssh.user) {
   })
 }
 
+await step('import from Royal TSX: preview, duplicates, skipped types, protected document', async () => {
+  // The native file dialog cannot be driven from here, so the main process answers it with a fixture.
+  const answerFileDialog = (name) =>
+    app.evaluate(({ dialog }, path) => {
+      dialog.e2eShowOpenDialog ??= dialog.showOpenDialog
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    }, join(root, 'test-fixtures', name))
+  const openImport = () => page.click('.sidebar-footer .btn:nth-child(4)')
+
+  await answerFileDialog('royal-sample.rtsz')
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const rows = await page.locator('.import-tree label.import-row').count()
+  if (rows !== 8) throw new Error(`expected 8 SSH connections in the preview, got ${rows}`)
+  const skipped = await page.locator('.import-skipped summary').innerText()
+  if (!skipped.includes('1 RDP') || !skipped.includes('1 VNC')) throw new Error(`skipped summary: ${skipped}`)
+  await page.waitForTimeout(300)
+  await shot('19-import-preview')
+  await page.click('.modal-foot .btn.primary')
+  await page.waitForSelector('.sidebar .session-row:has-text("web-01")', { timeout: 5000 })
+
+  const imported = JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.filter((s) => s.kind === 'ssh' && s.folder.startsWith('Connections'))
+  if (imported.length !== 8) throw new Error(`expected 8 imported sessions, got ${imported.length}`)
+  const web = imported.find((s) => s.name === 'web-01')
+  if (web.folder !== 'Connections / Production / Web' || web.port !== 2222 || web.username !== 'deploy' || web.keyPath !== '~/.ssh/id_deploy') {
+    throw new Error(`web-01 was imported as ${JSON.stringify(web)}`)
+  }
+  if (imported.some((s) => 'secret' in s)) throw new Error('an imported session carries a secret')
+  if (imported.find((s) => s.name === 'db-01').auth !== 'password') throw new Error('db-01 should ask for its password')
+
+  // The same document again: everything is already saved, so nothing is ticked.
+  await openImport()
+  await page.waitForSelector('.import-tree', { timeout: 5000 })
+  const duplicates = await page.locator('.import-row.is-duplicate').count()
+  if (duplicates !== 8) throw new Error(`expected 8 duplicates, got ${duplicates}`)
+  if (!(await page.locator('.modal-foot .btn.primary').isDisabled())) throw new Error('Import is enabled with nothing ticked')
+  await page.click('.import-row.is-duplicate >> nth=0')
+  if (await page.locator('.modal-foot .btn.primary').isDisabled()) throw new Error('a duplicate cannot be ticked by hand')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+
+  await answerFileDialog('royal-sample-encrypted.rtsz')
+  await openImport()
+  await page.waitForSelector('.modal .callout.danger', { timeout: 5000 })
+  if ((await page.locator('.import-tree').count()) !== 0) throw new Error('a protected document was previewed')
+  await shot('20-import-protected')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3000 })
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = dialog.e2eShowOpenDialog
+  })
+})
+
+await step('session folders: nested tree, remembered collapse, moves by drag and by menu', async () => {
+  const folder = (path) => page.locator(`.sidebar .session-folder[data-folder="${path}"]`)
+  const header = (path) => folder(path).locator('> .sidebar-section')
+  const row = (name) => page.locator(`.sidebar .session-row:has-text("${name}")`)
+  const folderOf = (name) => JSON.parse(readFileSync(join(dataDir, 'sessions.json'), 'utf8')).sessions.find((s) => s.name === name).folder
+  const waitForFolder = async (name, expected) => {
+    const until = Date.now() + 5000
+    while (folderOf(name) !== expected) {
+      if (Date.now() > until) throw new Error(`${name} is in "${folderOf(name)}", expected "${expected}"`)
+      await page.waitForTimeout(50)
+    }
+  }
+  const menu = (label) => page.click(`.ctx-menu button:has-text("${label}")`)
+
+  // The imported paths show as a tree, every folder open.
+  await folder('Connections / Production / Web').locator('.session-row:has-text("web-01")').waitFor({ timeout: 3000 })
+  const total = await header('Connections').locator('.count').innerText()
+  if (total !== '8') throw new Error(`Connections counts ${total} sessions, expected 8`)
+  await shot('21-session-folders')
+
+  // A collapsed folder stays collapsed after a reload; its neighbours stay open.
+  await header('Connections / Production').locator('button').first().click()
+  if ((await row('web-01').count()) !== 0 || (await row('db-01').count()) !== 0) throw new Error('a collapsed folder still shows its sessions')
+  await page.reload()
+  await row('lab-box').waitFor({ timeout: 10000 })
+  if ((await row('web-01').count()) !== 0) throw new Error('the collapsed folder opened again after a reload')
+  if ((await header('Connections / Production').locator('button').first().getAttribute('aria-expanded')) !== 'false') {
+    throw new Error('the collapsed folder is not marked as collapsed')
+  }
+  await header('Connections / Production').locator('button').first().click()
+  await row('web-01').waitFor({ timeout: 3000 })
+
+  // Drag a session onto another folder.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await waitForFolder('lab-box', 'Connections / Production / Web')
+  await folder('Connections / Production / Web').locator('.session-row:has-text("lab-box")').waitFor({ timeout: 3000 })
+
+  // Dropping it where it already is changes nothing.
+  await row('lab-box').dragTo(header('Connections / Production / Web'))
+  await page.waitForTimeout(200)
+  if (folderOf('lab-box') !== 'Connections / Production / Web') throw new Error('a drop on the own folder moved the session')
+
+  // The menu moves a session into a new folder, typed with a slash for a subfolder.
+  await row('web-02').click({ button: 'right' })
+  await menu('Переместить в папку')
+  await page.waitForSelector('.folder-pick', { timeout: 3000 })
+  await page.fill('.modal input.input', 'Staging/EU')
+  await page.waitForSelector('.folder-pick-row.is-new', { timeout: 3000 })
+  await page.waitForTimeout(250)
+  await shot('22-move-to-folder')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Staging / EU')
+  await folder('Staging / EU').locator('.session-row:has-text("web-02")').waitFor({ timeout: 3000 })
+
+  // Drag a folder into a folder: it comes along with what is in it.
+  await header('Staging').dragTo(header('Connections / Lab'))
+  await waitForFolder('web-02', 'Connections / Lab / Staging / EU')
+
+  // Rename it; the subfolder follows.
+  await header('Connections / Lab / Staging').click({ button: 'right' })
+  await menu('Переименовать папку')
+  await page.fill('.modal input.input', 'Connections / Lab / Stage')
+  await page.keyboard.press('Enter')
+  await waitForFolder('web-02', 'Connections / Lab / Stage / EU')
+
+  // Remove a level: the session is kept and moves one level up.
+  await header('Connections / Lab / Stage / EU').click({ button: 'right' })
+  await menu('Убрать папку')
+  await page.click('.modal-foot .btn.primary')
+  await waitForFolder('web-02', 'Connections / Lab / Stage')
+  await row('web-02').waitFor({ timeout: 3000 })
+
+  // Out of every folder: drop on the group of sessions without one.
+  await row('web-02').dragTo(header(''))
+  await waitForFolder('web-02', '')
+})
+
 await step('hover tooltip explains icon buttons', async () => {
   await page.hover('.titlebar-actions .icon-btn:nth-child(5)')
   await page.waitForSelector('.tooltip:has-text("Настройки")', { timeout: 3000 })

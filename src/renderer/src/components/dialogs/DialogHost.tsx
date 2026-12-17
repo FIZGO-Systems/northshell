@@ -8,6 +8,8 @@ import { CurlImportDialog } from '../http/CurlImportDialog'
 import { SaveRequestDialog } from '../http/SaveRequestDialog'
 import { CommandEditor } from './CommandEditor'
 import { CommandVarsDialog } from './CommandVarsDialog'
+import { ImportDialog } from './ImportDialog'
+import { MoveToFolderDialog } from './MoveToFolderDialog'
 import { SessionEditor } from './SessionEditor'
 import { SettingsDialog } from './SettingsDialog'
 
@@ -81,6 +83,7 @@ function InputDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'input' }> })
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && value.trim() && submit()}
       />
+      {dialog.hint && <div className="input-hint">{dialog.hint}</div>}
     </Modal>
   )
 }
@@ -92,11 +95,14 @@ export function DialogHost() {
     case 'session-editor':
       return (
         <SessionEditor
-          key={dialog.session?.id ?? `new-${dialog.sessionKind ?? 'ssh'}`}
+          key={dialog.session?.id ?? `new-${dialog.sessionKind ?? 'ssh'}-${dialog.folder ?? ''}`}
           session={dialog.session}
           sessionKind={dialog.sessionKind}
+          folder={dialog.folder}
         />
       )
+    case 'session-folder':
+      return <MoveToFolderDialog key={dialog.session.id} session={dialog.session} />
     case 'command-editor':
       return (
         <CommandEditor key={dialog.snippet?.id ?? 'new'} snippet={dialog.snippet} sessionId={dialog.sessionId} draft={dialog.draft} />
@@ -111,6 +117,8 @@ export function DialogHost() {
       return <CommandVarsDialog key={dialog.snippet.id} snippet={dialog.snippet} tabId={dialog.tabId} />
     case 'settings':
       return <SettingsDialog />
+    case 'session-import':
+      return <ImportDialog result={dialog.result} />
     case 'confirm':
       return <ConfirmDialog dialog={dialog} />
     case 'input':

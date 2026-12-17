@@ -1,0 +1,506 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<RTSZDocument>
+  <RoyalDocument>
+    <ID>f6d33de4-f52e-5279-bed6-f79e281219b2</ID>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <ModifiedBy>alex</ModifiedBy>
+    <Name>Example Lab</Name>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>0</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <AutoMergeOption>1</AutoMergeOption>
+    <DeletedObjectHistory>9c74deb2-8c8b-5842-b732-aa6e87ed0448;9860de85-07b5-5c80-989e-29bf35679c5c</DeletedObjectHistory>
+    <DocumentType>Workspace</DocumentType>
+    <SaveOption>2</SaveOption>
+    <PasswordHash>F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7F1C7</PasswordHash>
+  </RoyalDocument>
+  <RoyalTrash>
+    <ID>fc71d724-daf7-5dee-bab3-b8944839cf64</ID>
+    <Name>Trashcan</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsExpanded>False</IsExpanded>
+    <ParentID>f6d33de4-f52e-5279-bed6-f79e281219b2</ParentID>
+  </RoyalTrash>
+  <RoyalSSHConnection>
+    <ID>10a7950f-447c-5f49-b203-3d6e0f38591d</ID>
+    <Name>retired-host</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialId>4d111c6c-1f4c-5316-9d9b-306f7633262a</CredentialId>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>3</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>fc71d724-daf7-5dee-bab3-b8944839cf64</ParentID>
+    <Port>22</Port>
+    <URI>192.0.2.99</URI>
+  </RoyalSSHConnection>
+  <RoyalFolder>
+    <ID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ID>
+    <Name>Connections</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>f6d33de4-f52e-5279-bed6-f79e281219b2</ParentID>
+  </RoyalFolder>
+  <RoyalFolder>
+    <ID>334ed4c7-729a-5161-9aee-61de182354c0</ID>
+    <Name>Production</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ParentID>
+  </RoyalFolder>
+  <RoyalFolder>
+    <ID>b83d4367-5541-5923-b948-cfa7e8bb22cf</ID>
+    <Name>Web</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>334ed4c7-729a-5161-9aee-61de182354c0</ParentID>
+  </RoyalFolder>
+  <RoyalSSHConnection>
+    <ID>a94f94b8-86c5-5d68-9955-4e8c9a08b6e5</ID>
+    <Name>web-01</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialId>4d111c6c-1f4c-5316-9d9b-306f7633262a</CredentialId>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>3</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>b83d4367-5541-5923-b948-cfa7e8bb22cf</ParentID>
+    <Port>2222</Port>
+    <URI>192.0.2.10</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>9ed4caa6-75b7-5438-a2fd-974828fae5a8</ID>
+    <Name>web-02</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialId>4d111c6c-1f4c-5316-9d9b-306f7633262a</CredentialId>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>3</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>b83d4367-5541-5923-b948-cfa7e8bb22cf</ParentID>
+    <Port>22</Port>
+    <URI>192.0.2.11</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>3026f9cc-aae5-527a-b711-17eb3ffb0811</ID>
+    <Name>db-01</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialId>60320bf4-5c6d-568a-aab4-58af4a014a8d</CredentialId>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>3</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>334ed4c7-729a-5161-9aee-61de182354c0</ParentID>
+    <Port>22</Port>
+    <URI>db-01.example.com</URI>
+  </RoyalSSHConnection>
+  <RoyalRDSConnection>
+    <ID>015211ea-46d8-599d-b0c7-db9201f6ffa8</ID>
+    <Name>win-jump</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>6</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialId>60320bf4-5c6d-568a-aab4-58af4a014a8d</CredentialId>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>3</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <RDPPort>3389</RDPPort>
+    <URI>198.51.100.20</URI>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>334ed4c7-729a-5161-9aee-61de182354c0</ParentID>
+  </RoyalRDSConnection>
+  <RoyalFolder>
+    <ID>d169fd14-9162-5c6f-a585-db163426fdf8</ID>
+    <Name>Lab</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ParentID>
+  </RoyalFolder>
+  <RoyalSSHConnection>
+    <ID>28802dee-3d5c-590e-9306-6866b6ce28aa</ID>
+    <Name>lab-box</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialKeyFile>~/.ssh/lab_ed25519</CredentialKeyFile>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>2</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CredentialUsername>ops</CredentialUsername>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+    <Port>2200</Port>
+    <URI>lab-box.example.net</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>9d4b956c-aeb6-5e78-b11a-3ef6cbd762f1</ID>
+    <Name>lab-by-name</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>4</CredentialMode>
+    <CredentialName>deploy key</CredentialName>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+    <Port>22</Port>
+    <URI>192.0.2.30</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>d38de4b9-9957-5008-9238-6e13073f0b6a</ID>
+    <Name>lab-password</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>6</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>2</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CredentialPassword>Zml4dHVyZSBkYXRhLCBub3QgYSByZWFsIHNlY3JldC4gZml4dHVyZSBkYXRhLCBub3QgYSByZWFsIHNlY3JldC4gZml4dHVyZSBkYXRhLCBu</CredentialPassword>
+    <CredentialUsername>tester</CredentialUsername>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+    <Port>22</Port>
+    <URI>192.0.2.31</URI>
+  </RoyalSSHConnection>
+  <RoyalVNCConnection>
+    <ID>82823bca-edeb-58a0-b01a-83e97d338c4e</ID>
+    <Name>lab-console</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>8</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialMode>0</CredentialMode>
+    <Port>5901</Port>
+    <URI>192.0.2.40</URI>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+  </RoyalVNCConnection>
+  <RoyalSSHConnection>
+    <ID>1615de33-b66c-56cb-a376-109f349649ff</ID>
+    <Name>old-switch</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>10</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>telnet;Telnet</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialMode>0</CredentialMode>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>True</IsTelnetConnection>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+    <Port>23</Port>
+    <URI>192.0.2.50</URI>
+  </RoyalSSHConnection>
+  <RoyalWebConnection>
+    <ID>ef824cfb-4305-52a5-a12b-9ab0157bfb8e</ID>
+    <Name>wiki</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>12</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <URI>https://wiki.example.com/start</URI>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+  </RoyalWebConnection>
+  <RoyalFolder>
+    <ID>b6cac1ca-0620-5eb5-a2af-18452483b822</ID>
+    <Name>Inherited</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>14</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>d169fd14-9162-5c6f-a585-db163426fdf8</ParentID>
+    <CredentialFromParent>False</CredentialFromParent>
+    <CredentialKeyFile>~/.ssh/team_rsa</CredentialKeyFile>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>2</CredentialMode>
+    <CredentialUsername>team</CredentialUsername>
+  </RoyalFolder>
+  <RoyalSSHConnection>
+    <ID>32bc6a09-7ff7-5a3c-8915-856203bde7c7</ID>
+    <Name>inherits</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CredentialFromParent>True</CredentialFromParent>
+    <CredentialKeyMode>0</CredentialKeyMode>
+    <CredentialMode>1</CredentialMode>
+    <CredentialOmitDomain>False</CredentialOmitDomain>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>b6cac1ca-0620-5eb5-a2af-18452483b822</ParentID>
+    <Port>22</Port>
+    <URI>192.0.2.60</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>cec5a7b9-06fd-5187-b88a-911922bac8b8</ID>
+    <Name>no-login</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>6</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ParentID>
+    <Port>22</Port>
+    <URI>bastion.example.org</URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>9464777e-5915-5a6c-95fc-f3ed5e580516</ID>
+    <Name>ssh template</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>8</PositionNr>
+    <IsConnectionTemplate>True</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>False</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ParentID>
+    <Port>22</Port>
+    <URI></URI>
+  </RoyalSSHConnection>
+  <RoyalSSHConnection>
+    <ID>3ff77f1f-aa9e-5419-b92f-e4ae2fd414aa</ID>
+    <Name>console cable</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>10</PositionNr>
+    <IsConnectionTemplate>False</IsConnectionTemplate>
+    <ColorFromParent>False</ColorFromParent>
+    <ConnectionType>ssh;SSH</ConnectionType>
+    <CredentialAutologon>True</CredentialAutologon>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <IsSerialPortConnection>True</IsSerialPortConnection>
+    <IsTelnetConnection>False</IsTelnetConnection>
+    <ParentID>47a82e0a-464a-5dc6-bc0f-7c733a27b08c</ParentID>
+    <PortName>/dev/tty.usbserial</PortName>
+  </RoyalSSHConnection>
+  <RoyalFolder>
+    <ID>82e06134-a9b5-5281-b8f5-6f4032cf4d07</ID>
+    <Name>Credentials</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>6</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>f6d33de4-f52e-5279-bed6-f79e281219b2</ParentID>
+  </RoyalFolder>
+  <RoyalCredential>
+    <ID>4d111c6c-1f4c-5316-9d9b-306f7633262a</ID>
+    <Name>deploy key</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <ColorFromParent>False</ColorFromParent>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>82e06134-a9b5-5281-b8f5-6f4032cf4d07</ParentID>
+    <PrivateKeyMode>0</PrivateKeyMode>
+    <PrivateKeyPath>~/.ssh/id_deploy</PrivateKeyPath>
+    <UserName>deploy</UserName>
+  </RoyalCredential>
+  <RoyalCredential>
+    <ID>60320bf4-5c6d-568a-aab4-58af4a014a8d</ID>
+    <Name>db admin</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>4</PositionNr>
+    <ColorFromParent>False</ColorFromParent>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>82e06134-a9b5-5281-b8f5-6f4032cf4d07</ParentID>
+    <Password>Zml4dHVyZSBkYXRhLCBub3QgYSByZWFsIHNlY3JldC4gZml4dHVyZSBkYXRhLCBub3QgYSByZWFsIHNlY3JldC4gZml4dHVyZSBkYXRhLCBu</Password>
+    <UserName>dbadmin</UserName>
+  </RoyalCredential>
+  <RoyalCredential>
+    <ID>a7fb41b9-8adb-52f9-a298-7a72dc9d5bdf</ID>
+    <Name>unused</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>6</PositionNr>
+    <ColorFromParent>False</ColorFromParent>
+    <CustomImageList>{}</CustomImageList>
+    <Favorite>False</Favorite>
+    <ParentID>82e06134-a9b5-5281-b8f5-6f4032cf4d07</ParentID>
+    <PrivateKeyMode>0</PrivateKeyMode>
+    <PrivateKeyPath>~/.ssh/unused</PrivateKeyPath>
+    <UserName>nobody</UserName>
+  </RoyalCredential>
+  <RoyalFolder>
+    <ID>74bf198c-ee22-5a2d-98e3-9dbc2a853bbe</ID>
+    <Name>Tasks</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>8</PositionNr>
+    <IsExpanded>True</IsExpanded>
+    <ParentID>f6d33de4-f52e-5279-bed6-f79e281219b2</ParentID>
+  </RoyalFolder>
+  <RoyalCommandTask>
+    <ID>772d1ef2-89be-5e6d-9318-0ead9f524188</ID>
+    <Name>Ping</Name>
+    <Modified>03/02/2026 09:15:00.000</Modified>
+    <Created>03/02/2026 09:15:00.000</Created>
+    <ModifiedBy>alex</ModifiedBy>
+    <CreatedBy>alex</CreatedBy>
+    <PositionNr>2</PositionNr>
+    <ColorFromParent>False</ColorFromParent>
+    <CommandMac>/sbin/ping</CommandMac>
+    <ParentID>74bf198c-ee22-5a2d-98e3-9dbc2a853bbe</ParentID>
+  </RoyalCommandTask>
+</RTSZDocument>
