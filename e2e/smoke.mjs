@@ -646,6 +646,24 @@ await step('settings dialog and light theme', async () => {
   await shot('11-light-theme')
 })
 
+await step('settings: the interface switches to Hungarian and back', async () => {
+  const pick = (name) => page.click(`.settings .segmented button:text-is("${name}")`)
+  await page.click('.titlebar-actions .icon-btn:nth-child(5)')
+  await page.waitForSelector('.settings')
+  try {
+    await pick('Magyar')
+    await page.waitForSelector('.settings .field-label:text-is("Nyelv")', { timeout: 3000 })
+    await page.waitForTimeout(300)
+    await shot('28-hungarian')
+    // Outside the dialog as well.
+    await page.waitForSelector('.sidebar input[placeholder="Munkamenetek keresése…"]', { timeout: 3000 })
+  } finally {
+    await pick('Русский')
+    await page.waitForSelector('.settings .field-label:text-is("Язык")', { timeout: 3000 })
+    await page.keyboard.press('Escape')
+  }
+})
+
 await app.close()
 api.close()
 console.log(failures === 0 ? '\nAll E2E steps passed' : `\n${failures} step(s) failed`)

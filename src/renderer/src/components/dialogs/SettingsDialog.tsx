@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ACCENTS } from '@shared/defaults'
 import type { AppSettings, CursorStyle, Language, UiTheme } from '@shared/types'
 import { BRAND_HEAD, BRAND_TAIL } from '@shared/brand'
-import type { I18nKey } from '../../lib/i18n'
+import { LANGUAGE_NAMES, type I18nKey } from '../../lib/i18n'
 import { useT } from '../../lib/useT'
 import { errorMessage } from '../../lib/util'
 import { useApp } from '../../store/appStore'
@@ -152,9 +152,9 @@ export function SettingsDialog() {
       <div className="field">
         <span className="field-label">{t('language')}</span>
         <div className="segmented">
-          {(['ru', 'en'] as Language[]).map((l) => (
+          {(Object.keys(LANGUAGE_NAMES) as Language[]).map((l) => (
             <button key={l} className={settings.language === l ? 'on' : ''} onClick={() => update({ language: l })}>
-              {l === 'ru' ? 'Русский' : 'English'}
+              {LANGUAGE_NAMES[l]}
             </button>
           ))}
         </div>

@@ -1,4 +1,5 @@
 import type { Language } from '@shared/types'
+import { hu } from './i18n.hu'
 
 const ru = {
   sessions: 'Сессии',
@@ -532,7 +533,7 @@ const ru = {
 
 export type I18nKey = keyof typeof ru
 
-const en: Record<I18nKey, string> = {
+export const en: Record<I18nKey, string> = {
   sessions: 'Sessions',
   searchSessions: 'Search sessions…',
   quickConnect: 'user@host:port',
@@ -1052,15 +1053,23 @@ const en: Record<I18nKey, string> = {
   open: 'Open'
 }
 
-const dictionaries: Record<Language, Record<I18nKey, string>> = { ru, en }
+/** Russian and English hold every string. Another language may lag behind: what it lacks is shown in English. */
+const dictionaries: Record<Language, Partial<Record<I18nKey, string>>> = { ru, en, hu }
+
+/** Every language of the interface under its own name, in the order the settings offer them. */
+export const LANGUAGE_NAMES: Record<Language, string> = { ru: 'Русский', en: 'English', hu: 'Magyar' }
 
 export type Translate = (key: I18nKey, vars?: Record<string, string | number>) => string
 
-export function makeT(lang: Language): Translate {
-  const dict = dictionaries[lang] ?? ru
+/** Translates with one dictionary; a string it lacks comes from English. */
+export function translator(dict: Partial<Record<I18nKey, string>>): Translate {
   return (key, vars) => {
-    let s: string = dict[key] ?? key
+    let s: string = dict[key] ?? en[key] ?? key
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
     return s
   }
+}
+
+export function makeT(lang: Language): Translate {
+  return translator(dictionaries[lang] ?? ru)
 }
