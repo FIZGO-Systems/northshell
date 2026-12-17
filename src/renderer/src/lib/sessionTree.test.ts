@@ -5,6 +5,7 @@ import {
   folderMoveFits,
   LOOSE,
   parseCollapsed,
+  placeSession,
   pruneCollapsed,
   rebaseCollapsed,
   serializeCollapsed,
@@ -54,6 +55,18 @@ describe('buildSessionTree', () => {
     const tree = buildSessionTree([s('a', 'x / y / z')])
     expect(outline(tree.folders)).toEqual(['x/ (1)', '  y/ (1)', '    z/ (1)', '      a'])
     expect(tree.folders[0].sessions).toEqual([])
+  })
+
+  it('shows the sessions that were put in place by hand first, in that order', () => {
+    const tree = buildSessionTree([
+      { name: 'api', folder: 'prod', order: 1 },
+      { name: 'cache', folder: 'prod' },
+      { name: 'web', folder: 'prod', order: 0 },
+      { name: 'box', folder: '', order: 0 },
+      { name: 'alpha', folder: '' }
+    ])
+    expect(outline(tree.folders)).toEqual(['prod/ (3)', '  web', '  api', '  cache'])
+    expect(tree.loose.map((x) => x.name)).toEqual(['box', 'alpha'])
   })
 
   it('is empty for no sessions', () => {
@@ -133,6 +146,49 @@ describe('dropResult', () => {
 
   it('lets a folder go into a folder that only has a similar name', () => {
     expect(dropResult({ kind: 'folder', path: 'prod' }, 'production')).toBe('production / prod')
+  })
+})
+
+describe('placeSession', () => {
+  const row = (id: string, folder = 'prod', order?: number): { id: string; name: string; folder: string; order?: number } => ({ id, name: id, folder, order })
+  const byName = [row('a'), row('b'), row('c'), row('d'), row('x', 'lab'), row('y', 'lab')]
+
+  it('puts a session before or after another one of its folder', () => {
+    expect(placeSession(byName, 'd', 'a', false)).toEqual({ folder: 'prod', ids: ['d', 'a', 'b', 'c'] })
+    expect(placeSession(byName, 'a', 'c', true)).toEqual({ folder: 'prod', ids: ['b', 'c', 'a', 'd'] })
+    expect(placeSession(byName, 'a', 'c', false)).toEqual({ folder: 'prod', ids: ['b', 'a', 'c', 'd'] })
+  })
+
+  it('refuses a drop that leaves the session where it is', () => {
+    expect(placeSession(byName, 'b', 'b', false)).toBeNull()
+    expect(placeSession(byName, 'b', 'b', true)).toBeNull()
+    expect(placeSession(byName, 'b', 'a', true)).toBeNull()
+    expect(placeSession(byName, 'b', 'c', false)).toBeNull()
+  })
+
+  it('starts from the order the folder is shown in, not from the order of the list', () => {
+    const placed = [row('a', 'prod', 2), row('b', 'prod', 0), row('c'), row('d', 'prod', 1)]
+    // Shown as b, d, a, c.
+    expect(placeSession(placed, 'c', 'b', false)).toEqual({ folder: 'prod', ids: ['c', 'b', 'd', 'a'] })
+    expect(placeSession(placed, 'b', 'a', true)).toEqual({ folder: 'prod', ids: ['d', 'a', 'b', 'c'] })
+    expect(placeSession(placed, 'd', 'b', true)).toBeNull()
+  })
+
+  it('moves a session into the folder of the row it is dropped on, at that place', () => {
+    expect(placeSession(byName, 'x', 'b', true)).toEqual({ folder: 'prod', ids: ['a', 'b', 'x', 'c', 'd'] })
+    expect(placeSession(byName, 'a', 'y', true)).toEqual({ folder: 'lab', ids: ['x', 'y', 'a'] })
+    expect(placeSession([row('a', ''), row('b', 'lab')], 'b', 'a', false)).toEqual({ folder: '', ids: ['b', 'a'] })
+  })
+
+  it('does nothing for a session that is not there', () => {
+    expect(placeSession(byName, 'nope', 'a', false)).toBeNull()
+    expect(placeSession(byName, 'a', 'nope', false)).toBeNull()
+  })
+
+  it('does not change the list it was given', () => {
+    const list = [row('b'), row('a')]
+    placeSession(list, 'a', 'b', true)
+    expect(list.map((s) => s.id)).toEqual(['b', 'a'])
   })
 })
 

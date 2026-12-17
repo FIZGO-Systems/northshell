@@ -41,7 +41,8 @@ const api = {
     importFile: (source: ImportSource): Promise<ImportFileResult | null> => ipcRenderer.invoke(IPC.sessionsImportFile, source),
     importSessions: (sessions: ImportedSession[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsImportApply, sessions),
     setFolder: (ids: string[], folder: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsSetFolder, ids, folder),
-    moveFolder: (from: string, to: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsMoveFolder, from, to)
+    moveFolder: (from: string, to: string): Promise<number> => ipcRenderer.invoke(IPC.sessionsMoveFolder, from, to),
+    arrange: (folder: string, ids: string[]): Promise<number> => ipcRenderer.invoke(IPC.sessionsArrange, folder, ids)
   },
   commands: {
     list: (): Promise<CommandLibrary> => ipcRenderer.invoke(IPC.commandsList),

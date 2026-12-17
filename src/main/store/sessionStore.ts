@@ -27,11 +27,21 @@ function folderOf(s: Pick<StoredSession, 'folder'>): string {
   return typeof s.folder === 'string' ? normalizeFolder(s.folder) : ''
 }
 
+/** The place a session was given by hand, if the file holds a usable one. */
+function orderOf(s: Pick<StoredSession, 'order'>): number | undefined {
+  return typeof s.order === 'number' && Number.isFinite(s.order) ? s.order : undefined
+}
+
+function withoutOrder({ order: _order, ...rest }: StoredSession): StoredSession {
+  return rest
+}
+
 /** Sessions saved before HTTP environments existed have no kind and are SSH. */
 function toPublic({ secret, ...rest }: StoredSession): SessionConfig {
   return {
     ...rest,
     folder: folderOf(rest),
+    order: orderOf(rest),
     kind: rest.kind ?? 'ssh',
     baseUrl: rest.baseUrl ?? '',
     headers: rest.headers ?? '',
@@ -131,10 +141,14 @@ export class SessionStore {
     if (input.clearSecret) secret = undefined
     if (input.secret) secret = this.encrypt(input.secret)
 
+    // An edited session keeps its place; one that the editor put into another folder goes to that folder's end.
+    const order = existing && folderOf(existing) === input.folder ? orderOf(existing) : undefined
+
     const next: StoredSession = {
       id: existing?.id ?? randomUUID(),
       name: input.name,
       folder: input.folder,
+      ...(order === undefined ? {} : { order }),
       ...connectionFields(input),
       color: input.color,
       startupCommand: input.startupCommand,
@@ -178,7 +192,10 @@ export class SessionStore {
     this.persist(this.all().map((s) => (s.id === id ? { ...s, lastUsedAt: now, useCount: s.useCount + 1 } : s)))
   }
 
-  /** Puts sessions into a folder; an empty folder takes them out of theirs. Returns how many moved. */
+  /**
+   * Puts sessions into a folder; an empty folder takes them out of theirs. A moved session comes
+   * after the ones that have a place in the new folder. Returns how many moved.
+   */
   setFolder(ids: readonly string[], folder: string): number {
     const target = normalizeFolder(folder)
     if (target.length > MAX_FOLDER_LENGTH) throw new Error('The folder path is too long')
@@ -187,10 +204,38 @@ export class SessionStore {
     const next = this.all().map((s) => {
       if (!wanted.has(s.id) || folderOf(s) === target) return s
       moved++
-      return { ...s, folder: target }
+      return { ...withoutOrder(s), folder: target }
     })
     if (moved > 0) this.persist(next)
     return moved
+  }
+
+  /**
+   * Gives the sessions of a folder the order of `ids`; a listed session that is elsewhere moves in.
+   * A session of the folder that is not listed loses its place and follows the listed ones by
+   * name, so an empty list puts the folder back in name order. Returns how many sessions changed.
+   */
+  arrange(folder: string, ids: readonly string[]): number {
+    const target = normalizeFolder(folder)
+    if (target.length > MAX_FOLDER_LENGTH) throw new Error('The folder path is too long')
+    const sessions = this.all()
+    const known = new Set(sessions.map((s) => s.id))
+    const places = new Map<string, number>()
+    for (const id of ids) if (known.has(id) && !places.has(id)) places.set(id, places.size)
+    let changed = 0
+    const next = sessions.map((s) => {
+      const place = places.get(s.id)
+      if (place === undefined) {
+        if (folderOf(s) !== target || s.order === undefined) return s
+        changed++
+        return withoutOrder(s)
+      }
+      if (folderOf(s) === target && s.order === place) return s
+      changed++
+      return { ...s, folder: target, order: place }
+    })
+    if (changed > 0) this.persist(next)
+    return changed
   }
 
   /**

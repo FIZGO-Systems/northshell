@@ -79,3 +79,14 @@ export function compareFolders(a: string, b: string): number {
   }
   return left.length - right.length
 }
+
+/**
+ * The order of the sessions of one folder. A session that was put in place by hand has an `order`
+ * and comes first, by that number; the others follow by name.
+ */
+export function compareSessions(a: { name: string; order?: number }, b: { name: string; order?: number }): number {
+  const left = a.order ?? Infinity
+  const right = b.order ?? Infinity
+  if (left !== right) return left < right ? -1 : 1
+  return a.name.localeCompare(b.name)
+}
