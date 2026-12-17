@@ -15,6 +15,9 @@ export function parentOf(path: string): string {
   return idx <= 0 ? '/' : trimmed.slice(0, idx)
 }
 
+/** How many paths the force-delete question spells out. */
+const FORCE_PATHS_SHOWN = 6
+
 function validName(name: string): boolean {
   const n = name.trim()
   return n.length > 0 && n !== '.' && n !== '..' && !n.includes('/')
@@ -55,6 +58,30 @@ export function useFileActions(tabId: string, path: string | undefined, reload: 
         kind: 'confirm',
         text: items.length === 1 ? t('deleteConfirm', { name: items[0].name }) : t('deleteManyConfirm', { n: items.length }),
         confirmLabel: t('delete'),
+        danger: true,
+        onConfirm: () => void run()
+      })
+    }
+
+    /**
+     * `rm -rf` on the server. Always asks first, whatever the setting says: it is the one delete
+     * here that carries on past what it cannot remove.
+     */
+    const forceRemove = (items: SftpEntry[]): void => {
+      if (items.length === 0) return
+      const run = async (): Promise<void> => {
+        let failed: unknown
+        for (const item of items) await api.forceRemove(tabId, item.path).catch((err: unknown) => (failed ??= err))
+        if (failed !== undefined) fail(failed)
+        reload()
+      }
+      const shown = items.slice(0, FORCE_PATHS_SHOWN).map((i) => i.path)
+      if (items.length > shown.length) shown.push(t('andMore', { n: items.length - shown.length }))
+      store().openDialog({
+        kind: 'confirm',
+        text: items.length === 1 ? t('forceDeleteConfirm', { name: items[0].name }) : t('forceDeleteManyConfirm', { n: items.length }),
+        detail: `${shown.join('\n')}\n\n${t('forceDeleteDetail')}`,
+        confirmLabel: t('forceDelete'),
         danger: true,
         onConfirm: () => void run()
       })
@@ -113,6 +140,6 @@ export function useFileActions(tabId: string, path: string | undefined, reload: 
       store().toast({ kind: 'info', text: t('copied') })
     }
 
-    return { download, upload, remove, mkdir, newFile, rename, chmod, openInEditor, copyPaths }
+    return { download, upload, remove, forceRemove, mkdir, newFile, rename, chmod, openInEditor, copyPaths }
   }, [tabId, path, reload, t, confirmDelete])
 }

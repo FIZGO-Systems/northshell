@@ -259,11 +259,17 @@ export class ShellFs implements RemoteFs {
       .map((e) => ({ name: e.name, path: posix.join(dir, e.name), isDir: e.isDir, isLink: e.isLink, size: e.size, mtime: e.mtime, mode: e.mode }))
   }
 
-  async stat(path: string): Promise<RemoteStat> {
+  /** One file as a listing of its folder would show it; a link is described, not followed. */
+  async entry(path: string): Promise<ShellEntry> {
     const clean = posix.normalize(path)
     const [dir, name] = clean === '/' ? ['/', '.'] : [posix.dirname(clean), posix.basename(clean)]
     const [entry] = await this.entries(dir, name)
     if (!entry) throw new Error(MESSAGES.noent)
+    return entry
+  }
+
+  async stat(path: string): Promise<RemoteStat> {
+    const entry = await this.entry(path)
     return { isDir: entry.isDir, isLink: entry.isLink, size: entry.size, mtime: entry.mtime }
   }
 

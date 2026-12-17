@@ -407,6 +407,8 @@ select.input {
 /* The explanation under the question of a confirm dialog. */
 .confirm-detail {
   margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-1);

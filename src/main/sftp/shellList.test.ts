@@ -22,11 +22,14 @@ describe('parseLsLine', () => {
       size: 1234,
       isLink: false,
       mtime: Date.UTC(2026, 11, 16, 23, 27),
+      mtimeStep: 60_000,
       rest: 'notes.txt'
     })
     expect(parseLsLine('drwxr-xr-x  5 501  20  160 Mar  4  2020 Old Folder', 0, NOW)).toMatchObject({
       mode: 'drwxr-xr-x',
       mtime: Date.UTC(2020, 2, 4),
+      // An old file is printed with its year in place of the time of day.
+      mtimeStep: 86_400_000,
       rest: 'Old Folder'
     })
     expect(parseLsLine('lrwxrwxrwx 1 0 0 7 Jan  2 03:04 sh -> busybox', 0, NOW)).toMatchObject({ isLink: true, rest: 'sh -> busybox' })
@@ -34,7 +37,7 @@ describe('parseLsLine', () => {
 
   it('reads full timestamps with their time zone', () => {
     const gnu = parseLsLine('-rw-r--r-- 1 1000 1000 5 2025-12-16 23:27:01.123456789 +0100 a b', 0, NOW)
-    expect(gnu).toMatchObject({ mtime: Date.UTC(2025, 11, 16, 22, 27, 1), rest: 'a b' })
+    expect(gnu).toMatchObject({ mtime: Date.UTC(2025, 11, 16, 22, 27, 1), mtimeStep: 1000, rest: 'a b' })
     const busybox = parseLsLine('-rw-r--r--    1 0        0                5 2025-12-16 23:27:01 -0330 x', 0, NOW)
     expect(busybox?.mtime).toBe(Date.UTC(2025, 11, 17, 2, 57, 1))
   })
@@ -98,11 +101,11 @@ describe('parseListOutput', () => {
     const { tool, entries } = listing(out)
     expect(tool).toBe('gnu')
     expect(byName(entries)).toEqual({
-      'a.txt': { name: 'a.txt', isDir: false, isLink: false, size: 12, mtime: 1700000000000, mode: '-rw-r--r--', known: true },
-      sub: { name: 'sub', isDir: true, isLink: false, size: 4096, mtime: 1700000001000, mode: 'drwxr-xr-x', known: true },
+      'a.txt': { name: 'a.txt', isDir: false, isLink: false, size: 12, mtime: 1700000000000, mtimeStep: 1000, mode: '-rw-r--r--', known: true },
+      sub: { name: 'sub', isDir: true, isLink: false, size: 4096, mtime: 1700000001000, mtimeStep: 1000, mode: 'drwxr-xr-x', known: true },
       // A link shows its own date and permissions, and the size of what it points to.
-      link: { name: 'link', isDir: true, isLink: true, size: 4096, mtime: 1700000002000, mode: 'lrwxrwxrwx', known: true },
-      'two\nlines': { name: 'two\nlines', isDir: false, isLink: false, size: 7, mtime: 1700000003000, mode: '-rw-------', known: true }
+      link: { name: 'link', isDir: true, isLink: true, size: 4096, mtime: 1700000002000, mtimeStep: 1000, mode: 'lrwxrwxrwx', known: true },
+      'two\nlines': { name: 'two\nlines', isDir: false, isLink: false, size: 7, mtime: 1700000003000, mtimeStep: 1000, mode: '-rw-------', known: true }
     })
   })
 
@@ -150,7 +153,7 @@ describe('parseListOutput', () => {
   it('reads the single-name form, where ls prints the path it was given', () => {
     const out = `${names('M ls +0200', 'fnotes.txt')}-rw-r--r-- 1 0 0 5 2025-12-16 23:27:01 +0200 ./notes.txt\n`
     expect(listing(out).entries).toEqual([
-      { name: 'notes.txt', isDir: false, isLink: false, size: 5, mtime: Date.UTC(2025, 11, 16, 21, 27, 1), mode: '-rw-r--r--', known: true }
+      { name: 'notes.txt', isDir: false, isLink: false, size: 5, mtime: Date.UTC(2025, 11, 16, 21, 27, 1), mtimeStep: 1000, mode: '-rw-r--r--', known: true }
     ])
   })
 })

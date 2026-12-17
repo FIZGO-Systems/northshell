@@ -32,6 +32,8 @@ export const IPC = {
   sftpMkdir: 'sftp:mkdir',
   sftpRename: 'sftp:rename',
   sftpRemove: 'sftp:remove',
+  sftpCanForceRemove: 'sftp:can-force-remove',
+  sftpForceRemove: 'sftp:force-remove',
   sftpUpload: 'sftp:upload',
   sftpUploadDialog: 'sftp:upload-dialog',
   sftpDownload: 'sftp:download',

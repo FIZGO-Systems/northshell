@@ -69,6 +69,8 @@ const api = {
     mkdir: (tabId: string, path: string): Promise<void> => ipcRenderer.invoke(IPC.sftpMkdir, tabId, path),
     rename: (tabId: string, from: string, to: string): Promise<void> => ipcRenderer.invoke(IPC.sftpRename, tabId, from, to),
     remove: (tabId: string, path: string): Promise<void> => ipcRenderer.invoke(IPC.sftpRemove, tabId, path),
+    canForceRemove: (tabId: string): Promise<boolean> => ipcRenderer.invoke(IPC.sftpCanForceRemove, tabId),
+    forceRemove: (tabId: string, path: string): Promise<void> => ipcRenderer.invoke(IPC.sftpForceRemove, tabId, path),
     upload: (tabId: string, dir: string, localPaths: string[]): Promise<void> =>
       ipcRenderer.invoke(IPC.sftpUpload, tabId, dir, localPaths),
     uploadDialog: (tabId: string, dir: string): Promise<void> => ipcRenderer.invoke(IPC.sftpUploadDialog, tabId, dir),

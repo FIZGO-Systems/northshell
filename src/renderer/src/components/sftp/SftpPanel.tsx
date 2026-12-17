@@ -19,7 +19,8 @@ import {
   Search,
   Trash2,
   Upload,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { filterEntries, sortEntries, type SortDir, type SortKey } from '@shared/fileSort'
@@ -77,6 +78,8 @@ export function SftpPanel({ tab }: { tab: Tab }) {
   // Where the server has no SFTP, shell commands can stand in for it — if the user agrees.
   const [access, setAccess] = useState<FileAccess | 'checking' | 'declined'>('checking')
   const usable = access === 'sftp' || access === 'shell'
+  /** The server has SFTP and a shell beside it, so a folder can go with one `rm -rf`. */
+  const [canForce, setCanForce] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -164,6 +167,19 @@ export function SftpPanel({ tab }: { tab: Tab }) {
       alive = false
     }
   }, [connected, tab.id, tab.sessionId, api, allowShell])
+
+  useEffect(() => {
+    setCanForce(false)
+    if (!connected || access !== 'sftp') return
+    let alive = true
+    api.canForceRemove(tab.id).then(
+      (can) => alive && setCanForce(can),
+      () => undefined
+    )
+    return () => {
+      alive = false
+    }
+  }, [connected, access, tab.id, api])
 
   useEffect(() => {
     if (!connected || !usable) return
@@ -299,7 +315,11 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     ...(selectedEntries.length > 0
       ? ([
           'separator',
-          { label: t('delete'), icon: <Trash2 size={14} />, danger: true, onClick: () => actions.remove(selectedEntries) }
+          { label: t('delete'), icon: <Trash2 size={14} />, danger: true, onClick: () => actions.remove(selectedEntries) },
+          // Worth it for folders only: a single file is one request either way.
+          ...(canForce && selectedEntries.some((e) => e.isDir && !e.isLink)
+            ? [{ label: t('forceDelete'), icon: <Zap size={14} />, danger: true, onClick: () => actions.forceRemove(selectedEntries) }]
+            : [])
         ] as MenuEntry[])
       : [])
   ]

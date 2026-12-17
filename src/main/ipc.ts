@@ -223,6 +223,8 @@ export function registerIpc(deps: IpcDeps): void {
     deps.sftp.rename(id.parse(tabId), remotePath.parse(from), remotePath.parse(to))
   )
   handle(IPC.sftpRemove, (tabId, path) => deps.sftp.remove(id.parse(tabId), remotePath.parse(path)))
+  handle(IPC.sftpCanForceRemove, (tabId) => deps.sftp.canForceRemove(id.parse(tabId)))
+  handle(IPC.sftpForceRemove, (tabId, path) => deps.sftp.forceRemove(id.parse(tabId), absolutePath.parse(path)))
   handle(IPC.sftpUpload, (tabId, dir, paths) =>
     deps.sftp.upload(id.parse(tabId), remotePath.parse(dir), z.array(z.string().min(1).max(4096)).max(1000).parse(paths))
   )

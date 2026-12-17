@@ -590,6 +590,47 @@ if (ssh.host && ssh.key && ssh.user) {
     }
   })
 
+  await step('force delete removes a folder with rm -rf, after asking, where SFTP has a shell beside it', async () => {
+    const dir = join(homedir(), 'xmt-e2e-force')
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(join(dir, 'deep', 'deeper'), { recursive: true })
+    for (let i = 0; i < 40; i++) writeFileSync(join(dir, 'deep', 'deeper', `f${i}.txt`), 'x')
+    writeFileSync(join(homedir(), 'xmt-e2e-force.txt'), 'a file')
+    try {
+      await page.click('.sftp-head .icon-btn:nth-child(4)')
+      const force = page.locator('.ctx-menu button:has-text("rm -rf")')
+      // Not for a single file: that is one request either way.
+      await page.click('.file-row:has-text("xmt-e2e-force.txt")', { button: 'right' })
+      await page.waitForSelector('.ctx-menu')
+      if ((await force.count()) !== 0) throw new Error('force delete is offered for a file')
+      await page.keyboard.press('Escape')
+      await page.click('.file-row:has(.truncate:text-is("xmt-e2e-force"))', { button: 'right' })
+      await page.waitForSelector('.ctx-menu')
+      const overShell = (await page.textContent('.sftp-head .title-text'))?.trim() === 'SSH'
+      if (overShell) {
+        // Over shell commands the usual delete is rm -rf already.
+        if ((await force.count()) !== 0) throw new Error('force delete is offered without SFTP')
+        await page.keyboard.press('Escape')
+        return
+      }
+      await force.click()
+      const modal = page.locator('.modal:has-text("rm -rf")')
+      await modal.waitFor({ timeout: 3000 })
+      // The whole path, as the server has it — which need not be this machine's.
+      if (!/\/[^\s]*\/xmt-e2e-force(\s|$)/m.test(await modal.locator('.confirm-detail').innerText())) throw new Error('the question does not spell out the path')
+      await page.waitForTimeout(250)
+      await shot('27-force-delete')
+      await modal.locator('.modal-foot .btn.danger').click()
+      await page.waitForSelector('.file-row:has(.truncate:text-is("xmt-e2e-force"))', { state: 'detached', timeout: 10000 })
+      if (existsSync(dir)) throw new Error('the folder is still there')
+      if (!existsSync(join(homedir(), 'xmt-e2e-force.txt'))) throw new Error('a file beside the folder was deleted')
+    } finally {
+      if (await page.$('.modal')) await page.keyboard.press('Escape')
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(join(homedir(), 'xmt-e2e-force.txt'), { force: true })
+    }
+  })
+
   await step('remote monitor panel', async () => {
     await page.click('.sb-toggle')
     await page.waitForTimeout(2500)

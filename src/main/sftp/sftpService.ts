@@ -5,6 +5,7 @@ import { basename, extname, join, posix, resolve, sep } from 'node:path'
 import type { Client, SFTPWrapper } from 'ssh2'
 import type { FileAccessState, RemoteFile, SearchResult, SftpEntry, TransferDirection, TransferInfo } from '@shared/types'
 import { readRemoteFile, searchRemote, writeRemoteFile } from './fileOps'
+import { forceRemove } from './forceRemove'
 import { safeName, SftpFs, type RemoteFs, type RemoteStat } from './remoteFs'
 import { ShellFs } from './shellFs'
 
@@ -143,6 +144,42 @@ export class SftpService {
   /** Deletes a file or a directory tree. A symlink is removed itself and is never followed. */
   async remove(tabId: string, path: string): Promise<void> {
     return (await this.fs(tabId)).remove(path)
+  }
+
+  /** A shell on the connection of this tab, to use beside SFTP; the caller ends it. */
+  private async shellBeside(tabId: string): Promise<ShellFs | null> {
+    const client = this.clientFor(tabId)
+    if (!client) throw new Error('SSH session is not connected')
+    const shell = new ShellFs(client)
+    if (await shell.works()) return shell
+    shell.end()
+    return null
+  }
+
+  /** Whether `forceRemove` has something to offer here: files over SFTP, and a shell to run `rm` in. */
+  async canForceRemove(tabId: string): Promise<boolean> {
+    if ((await this.fs(tabId)).kind !== 'sftp') return false
+    const shell = await this.shellBeside(tabId)
+    shell?.end()
+    return shell !== null
+  }
+
+  /**
+   * Deletes with one `rm -rf` on the server, where SFTP sends a request per file — the
+   * difference between seconds and minutes for a folder like node_modules. Unlike `remove` it
+   * does not stop at the first file it cannot delete.
+   */
+  async forceRemove(tabId: string, path: string): Promise<void> {
+    const fs = await this.fs(tabId)
+    // Over shell commands every delete is `rm -rf` already.
+    if (!(fs instanceof SftpFs)) return fs.remove(path)
+    const shell = await this.shellBeside(tabId)
+    if (!shell) throw new Error('This server does not run shell commands')
+    try {
+      await forceRemove(fs, shell, path)
+    } finally {
+      shell.end()
+    }
   }
 
   private enqueue(tabId: string, job: Job): void {

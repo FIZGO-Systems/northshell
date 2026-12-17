@@ -42,6 +42,8 @@ export interface ShellEntry {
   size: number
   /** Milliseconds; 0 when unknown. */
   mtime: number
+  /** How coarse `mtime` is: the real time lies less than this many milliseconds after it. */
+  mtimeStep: number
   /** `drwxr-xr-x`; the nine permissions are `?` when unknown. */
   mode: string
   /** Size, date and permissions were found. */
@@ -133,6 +135,7 @@ interface Meta {
   mode: string
   size: number
   mtime: number
+  mtimeStep: number
 }
 
 const MONTHS: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }
@@ -178,12 +181,12 @@ export function parseLsLine(line: string, zone: number, now: number): LsLine | n
   if (full) {
     const [, y, mo, d, h, mi, s, z] = full
     const mtime = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s)) - zoneMinutes(z) * 60_000
-    return { ...base, mtime, rest: after.slice(full[0].length) }
+    return { ...base, mtime, mtimeStep: 1000, rest: after.slice(full[0].length) }
   }
   const old = LS_OLD.exec(after)
   if (old && old[1] in MONTHS) {
     const mtime = Date.UTC(Number(old[3]), MONTHS[old[1]], Number(old[2])) - zone * 60_000
-    return { ...base, mtime, rest: after.slice(old[0].length) }
+    return { ...base, mtime, mtimeStep: 86_400_000, rest: after.slice(old[0].length) }
   }
   const recent = LS_RECENT.exec(after)
   if (recent && recent[1] in MONTHS) {
@@ -191,7 +194,7 @@ export function parseLsLine(line: string, zone: number, now: number): LsLine | n
     const year = new Date(now + zone * 60_000).getUTCFullYear()
     // A day of slack: clocks differ, and a file may be a little ahead of the server's "now".
     const mtime = at(year) > now + 86_400_000 ? at(year - 1) : at(year)
-    return { ...base, mtime, rest: after.slice(recent[0].length) }
+    return { ...base, mtime, mtimeStep: 60_000, rest: after.slice(recent[0].length) }
   }
   return null
 }
@@ -247,7 +250,7 @@ function parseStatLines(text: string, token: string): { own: Map<string, Meta>; 
     if (m) {
       flush()
       const mode = parseInt(m[2], 16)
-      current = { into: m[1] === 'T' ? own : target, meta: { mode: modeString(mode), size: Number(m[3]), mtime: Number(m[4]) * 1000 }, name: m[5] }
+      current = { into: m[1] === 'T' ? own : target, meta: { mode: modeString(mode), size: Number(m[3]), mtime: Number(m[4]) * 1000, mtimeStep: 1000 }, name: m[5] }
     } else if (current) current.name += `\n${line}`
   }
   flush()
@@ -290,7 +293,7 @@ export function parseListOutput(output: string, token: string, now = Date.now())
     const isDir = type === 'L' || type === 'd'
     const meta = own.get(name)
     const mode = meta?.mode ?? `${isLink ? 'l' : isDir ? 'd' : '-'}?????????`
-    return { name, isDir, isLink, size: target.get(name)?.size ?? meta?.size ?? 0, mtime: meta?.mtime ?? 0, mode, known: Boolean(meta) }
+    return { name, isDir, isLink, size: target.get(name)?.size ?? meta?.size ?? 0, mtime: meta?.mtime ?? 0, mtimeStep: meta?.mtimeStep ?? 0, mode, known: Boolean(meta) }
   })
   return { tool, entries }
 }

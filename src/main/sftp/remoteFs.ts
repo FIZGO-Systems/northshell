@@ -94,6 +94,12 @@ export class SftpFs implements RemoteFs {
     return { isDir: st.isDirectory(), isLink: false, size: st.size, mtime: st.mtime * 1000 }
   }
 
+  /** The file itself, where `stat` would describe what a link points to. */
+  async lstat(path: string): Promise<RemoteStat> {
+    const st = await call<Stats>((cb) => this.sftp.lstat(path, cb))
+    return { isDir: st.isDirectory(), isLink: st.isSymbolicLink(), size: st.size, mtime: st.mtime * 1000 }
+  }
+
   readFile(path: string): Promise<Buffer> {
     return call<Buffer>((cb) => this.sftp.readFile(path, cb))
   }
