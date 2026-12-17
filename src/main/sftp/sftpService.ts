@@ -2,28 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, stat } from 'node:fs/promises'
 import { basename, extname, join, posix, resolve, sep } from 'node:path'
-import type { Client, FileEntryWithStats, SFTPWrapper, Stats } from 'ssh2'
-import type { RemoteFile, SearchResult, SftpEntry, TransferDirection, TransferInfo } from '@shared/types'
-import { chmodRemote, createRemoteFile, readRemoteFile, searchRemote, writeRemoteFile } from './fileOps'
+import type { Client, SFTPWrapper } from 'ssh2'
+import type { FileAccessState, RemoteFile, SearchResult, SftpEntry, TransferDirection, TransferInfo } from '@shared/types'
+import { readRemoteFile, searchRemote, writeRemoteFile } from './fileOps'
+import { safeName, SftpFs, type RemoteFs, type RemoteStat } from './remoteFs'
+import { ShellFs } from './shellFs'
 
-const S_IFMT = 0o170000
-const S_IFDIR = 0o040000
-const S_IFLNK = 0o120000
 const PROGRESS_THROTTLE_MS = 150
 const MAX_DOWNLOAD_DEPTH = 32
-
-function modeString(mode: number): string {
-  const type = (mode & S_IFMT) === S_IFDIR ? 'd' : (mode & S_IFMT) === S_IFLNK ? 'l' : '-'
-  const bits = 'rwxrwxrwx'
-  let out = type
-  for (let i = 0; i < 9; i++) out += mode & (1 << (8 - i)) ? bits[i] : '-'
-  return out
-}
-
-/** Rejects server-supplied names that could escape the target directory. */
-function safeName(name: string): boolean {
-  return name !== '.' && name !== '..' && name.length > 0 && !/[/\\\0]/.test(name)
-}
 
 function uniqueLocalPath(dir: string, name: string): string {
   let candidate = join(dir, name)
@@ -42,79 +28,102 @@ interface Job {
   run(progress: (transferred: number, total: number) => void): Promise<void>
 }
 
+/** SFTP did not open, but shell commands would do; the user decides whether to use them. */
+class ShellOffered extends Error {}
+
 export class SftpService {
-  private sessions = new Map<string, Promise<SFTPWrapper>>()
+  private sessions = new Map<string, Promise<RemoteFs>>()
   private queues = new Map<string, Promise<void>>()
+  /** Tabs whose user agreed to shell commands in place of SFTP. */
+  private bypass = new Set<string>()
 
   constructor(
     private readonly clientFor: (tabId: string) => Client | undefined,
     private readonly emitTransfer: (info: TransferInfo) => void
   ) {}
 
-  private sftp(tabId: string): Promise<SFTPWrapper> {
+  /**
+   * SFTP where the server has it. Where it does not — the subsystem is switched off or missing,
+   * as on many routers, or a start-up file prints into it — the same files can be reached with
+   * shell commands over the connection, once the user has agreed to that for the tab.
+   */
+  private async open(tabId: string, client: Client): Promise<RemoteFs> {
+    try {
+      const sftp = new SftpFs(await call<SFTPWrapper>((cb) => client.sftp(cb)))
+      sftp.onClose(() => this.sessions.delete(tabId))
+      return sftp
+    } catch (err) {
+      const shell = new ShellFs(client)
+      if (!(await shell.works())) {
+        shell.end()
+        throw err
+      }
+      if (this.bypass.has(tabId)) return shell
+      shell.end()
+      throw new ShellOffered(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  private fs(tabId: string): Promise<RemoteFs> {
     const cached = this.sessions.get(tabId)
     if (cached) return cached
     const client = this.clientFor(tabId)
     if (!client) return Promise.reject(new Error('SSH session is not connected'))
-    const pending = call<SFTPWrapper>((cb) => client.sftp(cb)).then((sftp) => {
-      sftp.on('close', () => this.sessions.delete(tabId))
-      return sftp
-    })
+    const pending = this.open(tabId, client)
     pending.catch(() => this.sessions.delete(tabId))
     this.sessions.set(tabId, pending)
     return pending
   }
 
   dispose(tabId: string): void {
-    void this.sessions.get(tabId)?.then((s) => s.end()).catch(() => undefined)
+    void this.sessions.get(tabId)?.then((fs) => fs.end()).catch(() => undefined)
     this.sessions.delete(tabId)
     this.queues.delete(tabId)
+    this.bypass.delete(tabId)
+  }
+
+  /** Finds out how the files of this tab can be reached, opening the access when it is not open yet. */
+  async access(tabId: string): Promise<FileAccessState> {
+    try {
+      return (await this.fs(tabId)).kind
+    } catch (err) {
+      if (err instanceof ShellOffered) return 'shell-offered'
+      throw err
+    }
+  }
+
+  /** The user's yes to shell commands in place of SFTP, for this tab. */
+  async useShell(tabId: string): Promise<FileAccessState> {
+    this.bypass.add(tabId)
+    // Forget the attempt that ended in the offer, so the next one may take it up.
+    const current = this.sessions.get(tabId)
+    if (current && !(await current.then(() => true, () => false)) && this.sessions.get(tabId) === current) this.sessions.delete(tabId)
+    return this.access(tabId)
   }
 
   async home(tabId: string): Promise<string> {
-    const sftp = await this.sftp(tabId)
-    return call<string>((cb) => sftp.realpath('.', cb))
+    return (await this.fs(tabId)).home()
   }
 
   async list(tabId: string, dir: string): Promise<SftpEntry[]> {
-    const sftp = await this.sftp(tabId)
-    const items = await call<FileEntryWithStats[]>((cb) => sftp.readdir(dir, cb))
-    const entries = await Promise.all(
-      items
-        .filter((it) => safeName(it.filename))
-        .map(async (it): Promise<SftpEntry> => {
-          const path = posix.join(dir, it.filename)
-          const mode = it.attrs.mode ?? 0
-          const isLink = (mode & S_IFMT) === S_IFLNK
-          let isDir = (mode & S_IFMT) === S_IFDIR
-          let size = it.attrs.size ?? 0
-          if (isLink) {
-            const target = await call<Stats>((cb) => sftp.stat(path, cb)).catch(() => null)
-            if (target) {
-              isDir = target.isDirectory()
-              size = target.size
-            }
-          }
-          return { name: it.filename, path, isDir, isLink, size, mtime: (it.attrs.mtime ?? 0) * 1000, mode: modeString(mode) }
-        })
-    )
+    const entries = await (await this.fs(tabId)).list(dir)
     return entries.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1))
   }
 
   async readFile(tabId: string, path: string): Promise<RemoteFile> {
-    return readRemoteFile(await this.sftp(tabId), path)
+    return readRemoteFile(await this.fs(tabId), path)
   }
 
   async writeFile(tabId: string, path: string, content: string, encoding: RemoteFile['encoding'], expectedMtime: number | null): Promise<number> {
-    return writeRemoteFile(await this.sftp(tabId), path, content, encoding, expectedMtime)
+    return writeRemoteFile(await this.fs(tabId), path, content, encoding, expectedMtime)
   }
 
   async createFile(tabId: string, path: string): Promise<void> {
-    return createRemoteFile(await this.sftp(tabId), path)
+    return (await this.fs(tabId)).createFile(path)
   }
 
   async chmod(tabId: string, path: string, mode: number): Promise<void> {
-    return chmodRemote(await this.sftp(tabId), path, mode)
+    return (await this.fs(tabId)).chmod(path, mode)
   }
 
   search(tabId: string, dir: string, query: string): Promise<SearchResult> {
@@ -124,30 +133,16 @@ export class SftpService {
   }
 
   async mkdir(tabId: string, path: string): Promise<void> {
-    const sftp = await this.sftp(tabId)
-    await call<void>((cb) => sftp.mkdir(path, cb))
+    return (await this.fs(tabId)).mkdir(path)
   }
 
   async rename(tabId: string, from: string, to: string): Promise<void> {
-    const sftp = await this.sftp(tabId)
-    await call<void>((cb) => sftp.rename(from, to, cb))
+    return (await this.fs(tabId)).rename(from, to)
   }
 
-  /**
-   * Deletes a file or a directory tree. Uses lstat, so a symlink is removed itself and is
-   * never followed — deleting a link to a directory must not wipe the target's contents.
-   */
+  /** Deletes a file or a directory tree. A symlink is removed itself and is never followed. */
   async remove(tabId: string, path: string): Promise<void> {
-    const sftp = await this.sftp(tabId)
-    const st = await call<Stats>((cb) => sftp.lstat(path, cb))
-    if (!st.isDirectory()) return call<void>((cb) => sftp.unlink(path, cb))
-    const items = await call<FileEntryWithStats[]>((cb) => sftp.readdir(path, cb))
-    for (const it of items.filter((x) => safeName(x.filename))) {
-      const child = posix.join(path, it.filename)
-      if (((it.attrs.mode ?? 0) & S_IFMT) === S_IFDIR) await this.remove(tabId, child)
-      else await call<void>((cb) => sftp.unlink(child, cb))
-    }
-    await call<void>((cb) => sftp.rmdir(path, cb))
+    return (await this.fs(tabId)).remove(path)
   }
 
   private enqueue(tabId: string, job: Job): void {
@@ -192,8 +187,7 @@ export class SftpService {
         this.enqueue(tabId, {
           info,
           run: async (progress) => {
-            const sftp = await this.sftp(tabId)
-            await call<void>((cb) => sftp.fastPut(local, remote, { step: (t, _n, total) => progress(t, total) }, cb))
+            await (await this.fs(tabId)).put(local, remote, progress)
           }
         })
       }
@@ -204,40 +198,30 @@ export class SftpService {
    * Downloads files and directory trees. Explicitly selected symlinks are followed once;
    * links found while recursing are skipped to avoid cycles such as `loop -> ..`.
    */
-  async download(tabId: string, remotePaths: string[], localDir: string, depth = 0): Promise<void> {
-    if (depth > MAX_DOWNLOAD_DEPTH) return
-    const sftp = await this.sftp(tabId)
+  async download(tabId: string, remotePaths: string[], localDir: string): Promise<void> {
+    const fs = await this.fs(tabId)
+    for (const remote of remotePaths) await this.fetch(tabId, fs, remote, await fs.stat(remote), localDir, 0)
+  }
+
+  private async fetch(tabId: string, fs: RemoteFs, remote: string, st: Pick<RemoteStat, 'isDir' | 'size'>, localDir: string, depth: number): Promise<void> {
+    const name = posix.basename(remote)
+    if (depth > MAX_DOWNLOAD_DEPTH || !safeName(name)) return
     const root = resolve(localDir)
     const prefix = root.endsWith(sep) ? root : root + sep
-    for (const remote of remotePaths) {
-      const name = posix.basename(remote)
-      if (!safeName(name)) continue
-      if (depth > 0) {
-        const own = await call<Stats>((cb) => sftp.lstat(remote, cb))
-        if (own.isSymbolicLink()) continue
+    const local = uniqueLocalPath(root, name)
+    if (!resolve(local).startsWith(prefix)) return
+    if (st.isDir) {
+      await mkdir(local, { recursive: true })
+      // The listing already says what each entry is, so the tree costs one request per folder.
+      for (const child of await fs.list(remote)) {
+        if (!child.isLink) await this.fetch(tabId, fs, child.path, child, local, depth + 1)
       }
-      const st = await call<Stats>((cb) => sftp.stat(remote, cb))
-      const local = uniqueLocalPath(root, name)
-      if (!resolve(local).startsWith(prefix)) continue
-      if (st.isDirectory()) {
-        await mkdir(local, { recursive: true })
-        const items = await call<FileEntryWithStats[]>((cb) => sftp.readdir(remote, cb))
-        await this.download(
-          tabId,
-          items.filter((it) => safeName(it.filename)).map((it) => posix.join(remote, it.filename)),
-          local,
-          depth + 1
-        )
-      } else {
-        const info = this.newInfo(tabId, 'download', name, local, remote, st.size)
-        this.enqueue(tabId, {
-          info,
-          run: async (progress) => {
-            const s = await this.sftp(tabId)
-            await call<void>((cb) => s.fastGet(remote, local, { step: (t, _n, total) => progress(t, total) }, cb))
-          }
-        })
-      }
+      return
     }
+    const info = this.newInfo(tabId, 'download', name, local, remote, st.size)
+    this.enqueue(tabId, {
+      info,
+      run: async (progress) => (await this.fs(tabId)).get(remote, local, progress)
+    })
   }
 }

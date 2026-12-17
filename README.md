@@ -58,6 +58,7 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 - Instant filter for the current folder and recursive search on the server.
 - Built-in editor with syntax highlighting for about 20 languages; `⌘S` saves straight to the server and warns if the file changed remotely in the meantime.
 - Upload by dragging files from Finder, download queue with progress, new file / folder, rename, delete, permissions (chmod).
+- **Servers without SFTP:** routers, NAS boxes and hardened hosts often have none. Northshell notices, asks once, and after a yes reaches the same files with shell commands over the SSH connection — as MobaXterm's SCP browser does. Names come from the shell itself, so spaces, quotes or line breaks in them are no problem; sizes and dates come from `stat`, or from `ls` where there is no `stat`. The answer is remembered per connection, and the panel heading reads SSH instead of SFTP.
 
 **Server monitoring**
 - Status bar with CPU, memory, video memory (GPU), disk, network, load, uptime and users for the active connection.
@@ -227,7 +228,7 @@ Yes. It is open source under the MIT license, with no account, subscription or t
 The published build is for Apple Silicon. Intel Macs can build it from source; a universal build is not published yet.
 
 **Do I need to install anything on my servers?**
-No. Monitoring uses standard commands (`/proc`, `ps` and `ss` on Linux; `sysctl`, `vm_stat` and `nettop` on macOS) over the existing SSH connection. SFTP needs the usual `sftp-server`, which is part of OpenSSH.
+No. Monitoring uses standard commands (`/proc`, `ps` and `ss` on Linux; `sysctl`, `vm_stat` and `nettop` on macOS) over the existing SSH connection. SFTP needs the usual `sftp-server`, which is part of OpenSSH; where it is missing, the file panel can work through shell commands instead (`ls`, `stat`, `cat`).
 
 **Does it replace Postman or Insomnia?**
 For everyday work with one API, yes: collections, variables, auth, every body type, checks, folder runs, cookies, and import of their collections. See [Limitations](#limitations) for what it doesn't do. Everything stays on your Mac, with no account.

@@ -258,6 +258,15 @@ export interface MonitorEvent {
   snapshot: MonitorSnapshot
 }
 
+/** How the file panel reaches the server: over SFTP, or with shell commands where the server has no SFTP. */
+export type FileAccess = 'sftp' | 'shell'
+
+/**
+ * What the file panel can use on a connection. `shell-offered`: SFTP does not work, shell
+ * commands would, and the user has not agreed to them for this tab yet.
+ */
+export type FileAccessState = FileAccess | 'shell-offered'
+
 export interface SftpEntry {
   name: string
   path: string

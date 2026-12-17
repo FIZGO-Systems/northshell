@@ -20,11 +20,17 @@ function ConfirmDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'confirm' }
       title={dialog.text}
       icon={<AlertTriangle size={18} style={{ color: dialog.danger ? 'var(--danger)' : 'var(--warn)' }} />}
       onClose={() => close(null)}
-      bodyless
+      bodyless={!dialog.detail}
       footer={
         <>
-          <button className="btn ghost" onClick={() => close(null)}>
-            {t('cancel')}
+          <button
+            className="btn ghost"
+            onClick={() => {
+              close(null)
+              dialog.onCancel?.()
+            }}
+          >
+            {dialog.cancelLabel ?? t('cancel')}
           </button>
           <button
             className={`btn ${dialog.danger ? 'danger' : 'primary'}`}
@@ -39,7 +45,7 @@ function ConfirmDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'confirm' }
         </>
       }
     >
-      <div style={{ height: 12 }} />
+      {dialog.detail ? <p className="confirm-detail">{dialog.detail}</p> : <div style={{ height: 12 }} />}
     </Modal>
   )
 }

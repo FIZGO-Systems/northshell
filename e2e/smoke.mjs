@@ -1,5 +1,6 @@
 // End-to-end smoke test against the built app (run `npm run build` first).
 // Optional SSH flow: set XMT_E2E_SSH_HOST, XMT_E2E_SSH_PORT, XMT_E2E_SSH_USER, XMT_E2E_SSH_KEY.
+// Point it at a server without SFTP and the same file steps run through shell commands instead.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -459,6 +460,21 @@ if (ssh.host && ssh.key && ssh.user) {
     await page.waitForTimeout(400)
     await shot('06-hostkey')
     await page.click('.modal-foot .btn.primary')
+  })
+
+  await step('a server without SFTP offers shell commands for its files, and uses them after a yes', async () => {
+    await page.waitForSelector('.tab.active .dot.connected', { timeout: 20000 })
+    const offer = page.locator('.modal:has-text("На этом сервере нет SFTP")')
+    await Promise.race([offer.waitFor({ timeout: 15000 }), page.waitForSelector('.sftp-path .crumb.last', { timeout: 15000 })])
+    // Nothing to answer on a server that has SFTP.
+    if ((await offer.count()) === 0) return
+    await page.waitForTimeout(300)
+    await shot('26-no-sftp-offer')
+    if ((await offer.locator('.modal-foot .btn').count()) !== 2) throw new Error('the offer needs a yes and a no')
+    await offer.locator('.btn:has-text("Да, обойти SFTP")').click()
+    // The heading says how the files are reached, and the home folder opens.
+    await page.waitForSelector('.sftp-head .title-text:text-is("SSH")', { timeout: 15000 })
+    await page.waitForSelector('.sftp-path .crumb.last', { timeout: 15000 })
   })
 
     await step('SSH shell connects and runs a command', async () => {

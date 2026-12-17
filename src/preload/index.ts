@@ -9,6 +9,7 @@ import type {
   CommandSnippetInput,
   MenuAction,
   DiskOwners,
+  FileAccessState,
   MonitorEvent,
   UpdateStatus,
   OpenTarget,
@@ -62,6 +63,8 @@ const api = {
   },
   sftp: {
     home: (tabId: string): Promise<string> => ipcRenderer.invoke(IPC.sftpHome, tabId),
+    access: (tabId: string): Promise<FileAccessState> => ipcRenderer.invoke(IPC.sftpAccess, tabId),
+    useShell: (tabId: string): Promise<FileAccessState> => ipcRenderer.invoke(IPC.sftpUseShell, tabId),
     list: (tabId: string, path: string): Promise<SftpEntry[]> => ipcRenderer.invoke(IPC.sftpList, tabId, path),
     mkdir: (tabId: string, path: string): Promise<void> => ipcRenderer.invoke(IPC.sftpMkdir, tabId, path),
     rename: (tabId: string, from: string, to: string): Promise<void> => ipcRenderer.invoke(IPC.sftpRename, tabId, from, to),

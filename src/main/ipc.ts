@@ -215,6 +215,8 @@ export function registerIpc(deps: IpcDeps): void {
   )
 
   handle(IPC.sftpHome, (tabId) => deps.sftp.home(id.parse(tabId)))
+  handle(IPC.sftpAccess, (tabId) => deps.sftp.access(id.parse(tabId)))
+  handle(IPC.sftpUseShell, (tabId) => deps.sftp.useShell(id.parse(tabId)))
   handle(IPC.sftpList, (tabId, path) => deps.sftp.list(id.parse(tabId), remotePath.parse(path)))
   handle(IPC.sftpMkdir, (tabId, path) => deps.sftp.mkdir(id.parse(tabId), remotePath.parse(path)))
   handle(IPC.sftpRename, (tabId, from, to) =>

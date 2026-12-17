@@ -404,6 +404,14 @@ select.input {
   gap: 14px;
 }
 
+/* The explanation under the question of a confirm dialog. */
+.confirm-detail {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-1);
+}
+
 .modal-foot {
   display: flex;
   justify-content: flex-end;

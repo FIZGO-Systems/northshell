@@ -27,6 +27,8 @@ export const IPC = {
 
   sftpList: 'sftp:list',
   sftpHome: 'sftp:home',
+  sftpAccess: 'sftp:access',
+  sftpUseShell: 'sftp:use-shell',
   sftpMkdir: 'sftp:mkdir',
   sftpRename: 'sftp:rename',
   sftpRemove: 'sftp:remove',
