@@ -86,7 +86,7 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 
 **Appearance**
 - Six themes: Dark, Light, System, Visual Studio, MobaXterm and Windows 95.
-- Nine terminal colour schemes, adjustable font, cursor and scrollback; English and Russian UI.
+- Nine terminal colour schemes, adjustable font, cursor and scrollback; English, Russian and Hungarian UI.
 
 ## Installation
 

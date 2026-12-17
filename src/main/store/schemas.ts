@@ -115,7 +115,7 @@ export const commandFileEntrySchema = z.object({
 })
 
 export const settingsShape = z.object({
-    language: z.enum(['ru', 'en']),
+    language: z.enum(['ru', 'en', 'hu']),
     uiTheme: z.enum(['dark', 'light', 'system', 'vs', 'retro', 'moba']),
     accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     terminalTheme: z.string().max(40),

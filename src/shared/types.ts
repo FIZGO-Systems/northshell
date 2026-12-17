@@ -61,7 +61,7 @@ export interface SessionInput {
 
 export type UiTheme = 'dark' | 'light' | 'system' | 'vs' | 'retro' | 'moba'
 export type CursorStyle = 'block' | 'bar' | 'underline'
-export type Language = 'ru' | 'en'
+export type Language = 'ru' | 'en' | 'hu'
 
 export interface AppSettings {
   language: Language
