@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowUp,
   ClipboardCopy,
   Download,
@@ -19,13 +20,16 @@ import {
   Search,
   Trash2,
   Upload,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { filterEntries, sortEntries, type SortDir, type SortKey } from '@shared/fileSort'
 import { formatBytes } from '@shared/format'
-import type { SearchHit, SftpEntry } from '@shared/types'
+import type { FileAccess, SearchHit, SftpEntry } from '@shared/types'
 import { usePanelWidth } from '../../hooks/usePanelWidth'
+import { makeT } from '../../lib/i18n'
+import { bypassChoice, firstAsk, rememberBypass } from '../../lib/sftpBypass'
 import { useT } from '../../lib/useT'
 import { errorMessage } from '../../lib/util'
 import { sendCommand } from '../../store/actions'
@@ -67,11 +71,17 @@ export function SftpPanel({ tab }: { tab: Tab }) {
   const setSftpPath = useApp((s) => s.setSftpPath)
   const follow = useApp((s) => s.settings.sftpFollowTerminal)
   const terminalCwd = useApp((s) => s.terminalCwds[tab.id])
+  // Uploads and archives put new files on the server; a download does not.
   const doneUploads = useApp(
-    (s) => s.transfers.filter((x) => x.tabId === tab.id && x.direction === 'upload' && x.state === 'done').length
+    (s) => s.transfers.filter((x) => x.tabId === tab.id && x.direction !== 'download' && x.state === 'done').length
   )
   const [entries, setEntries] = useState<SftpEntry[]>([])
   const [loading, setLoading] = useState(false)
+  // Where the server has no SFTP, shell commands can stand in for it — if the user agrees.
+  const [access, setAccess] = useState<FileAccess | 'checking' | 'declined'>('checking')
+  const usable = access === 'sftp' || access === 'shell'
+  /** The server has SFTP and a shell beside it, so a folder can go with one `rm -rf`. */
+  const [canForce, setCanForce] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -118,8 +128,63 @@ export function SftpPanel({ tab }: { tab: Tab }) {
   const reload = useCallback(() => void (path && load(path, true)), [path, load])
   const actions = useFileActions(tab.id, path, reload)
 
+  const allowShell = useCallback(async (): Promise<void> => {
+    rememberBypass(tab.id, tab.sessionId, 'yes')
+    try {
+      const state = await api.useShell(tab.id)
+      setAccess(state === 'shell-offered' ? 'declined' : state)
+    } catch (err) {
+      setError(errorMessage(err))
+      setAccess('sftp')
+    }
+  }, [api, tab.id, tab.sessionId])
+
   useEffect(() => {
     if (!connected) return
+    let alive = true
+    setAccess('checking')
+    api.access(tab.id).then(
+      (state) => {
+        if (!alive) return
+        if (state !== 'shell-offered') return setAccess(state)
+        const choice = bypassChoice(tab.id, tab.sessionId)
+        if (choice === 'yes') return void allowShell()
+        setAccess('declined')
+        if (choice === 'no' || !firstAsk(tab.id)) return
+        const tr = makeT(useApp.getState().settings.language)
+        useApp.getState().openDialog({
+          kind: 'confirm',
+          text: tr('noSftpTitle'),
+          detail: tr('noSftpDetail'),
+          confirmLabel: tr('noSftpBypass'),
+          cancelLabel: tr('noSftpDecline'),
+          onConfirm: () => void allowShell(),
+          onCancel: () => rememberBypass(tab.id, tab.sessionId, 'no')
+        })
+      },
+      // Neither SFTP nor a shell: the usual path below shows what the server said.
+      () => alive && setAccess('sftp')
+    )
+    return () => {
+      alive = false
+    }
+  }, [connected, tab.id, tab.sessionId, api, allowShell])
+
+  useEffect(() => {
+    setCanForce(false)
+    if (!connected || access !== 'sftp') return
+    let alive = true
+    api.canForceRemove(tab.id).then(
+      (can) => alive && setCanForce(can),
+      () => undefined
+    )
+    return () => {
+      alive = false
+    }
+  }, [connected, access, tab.id, api])
+
+  useEffect(() => {
+    if (!connected || !usable) return
     if (!path) {
       if (follow && terminalCwd) {
         setSftpPath(tab.id, terminalCwd)
@@ -135,11 +200,11 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     setFilter('')
     setHits(null)
     void load(path)
-  }, [connected, path, tab.id, api, load, setSftpPath])
+  }, [connected, usable, path, tab.id, api, load, setSftpPath])
 
   useEffect(() => {
-    if ((doneUploads > 0 || revision > 0) && connected) reload()
-  }, [doneUploads, revision]) // only refresh when an upload finishes or a file is saved
+    if ((doneUploads > 0 || revision > 0) && connected && usable) reload()
+  }, [doneUploads, revision]) // only refresh when an upload or an archive finishes or a file is saved
 
   // `cd` in the terminal moves the panel; browsing the panel never types into the terminal on its own.
   useEffect(() => {
@@ -226,6 +291,8 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     actions.upload([...e.dataTransfer.files].map((f) => window.xmt.app.pathForFile(f)).filter(Boolean))
   }
 
+  const compressSelected = (): void => actions.compress(selectedEntries, entries.map((e) => e.name))
+
   const single = selectedEntries.length === 1 ? selectedEntries[0] : null
   const menuItems: MenuEntry[] = [
     ...(single && !single.isDir
@@ -235,6 +302,7 @@ export function SftpPanel({ tab }: { tab: Tab }) {
       ? ([
           { label: t('download'), icon: <Download size={14} />, onClick: () => actions.download(selectedEntries, false) },
           { label: t('downloadTo'), icon: <FolderInput size={14} />, onClick: () => actions.download(selectedEntries, true) },
+          { label: t('compress'), icon: <Archive size={14} />, onClick: compressSelected },
           ...(single
             ? [
                 { label: t('rename'), icon: <Pencil size={14} />, onClick: () => actions.rename(single) },
@@ -252,7 +320,11 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     ...(selectedEntries.length > 0
       ? ([
           'separator',
-          { label: t('delete'), icon: <Trash2 size={14} />, danger: true, onClick: () => actions.remove(selectedEntries) }
+          { label: t('delete'), icon: <Trash2 size={14} />, danger: true, onClick: () => actions.remove(selectedEntries) },
+          // Worth it for folders only: a single file is one request either way.
+          ...(canForce && selectedEntries.some((e) => e.isDir && !e.isLink)
+            ? [{ label: t('forceDelete'), icon: <Zap size={14} />, danger: true, onClick: () => actions.forceRemove(selectedEntries) }]
+            : [])
         ] as MenuEntry[])
       : [])
   ]
@@ -268,6 +340,25 @@ export function SftpPanel({ tab }: { tab: Tab }) {
         <div className="sftp-empty">
           <Folder size={28} />
           {t('sftpUnavailable')}
+        </div>
+      </aside>
+    )
+  }
+
+  if (access === 'declined') {
+    return (
+      <aside className="sftp" style={{ width: panel.width }}>
+        <div className="sftp-head">
+          <span className="title">
+            <HardDriveDownload size={13} /> {t('sftp')}
+          </span>
+        </div>
+        <div className="sftp-empty">
+          <Folder size={28} />
+          {t('noSftpDeclined')}
+          <button className="btn sm" onClick={() => void allowShell()}>
+            {t('noSftpUse')}
+          </button>
         </div>
       </aside>
     )
@@ -293,8 +384,11 @@ export function SftpPanel({ tab }: { tab: Tab }) {
     >
       <div className="sftp-head">
         <span className="title">
-          <HardDriveDownload size={13} /> <span className="title-text">{t('sftp')}</span>
-          {(loading || searching) && <Loader2 size={12} className="spin" />}
+          <HardDriveDownload size={13} />{' '}
+          <span className="title-text" title={access === 'shell' ? t('filesOverShellHint') : undefined}>
+            {access === 'shell' ? t('filesOverShell') : t('sftp')}
+          </span>
+          {(loading || searching || access === 'checking') && <Loader2 size={12} className="spin" />}
         </span>
         <button className="icon-btn sm" title={t('up')} onClick={() => path && navigate(parentOf(path))}>
           <ArrowUp size={14} />
@@ -321,6 +415,9 @@ export function SftpPanel({ tab }: { tab: Tab }) {
           onClick={() => actions.download(selectedEntries, false)}
         >
           <Download size={14} />
+        </button>
+        <button className="icon-btn sm" title={t('compress')} disabled={selectedEntries.length === 0} onClick={compressSelected}>
+          <Archive size={14} />
         </button>
         <button
           className={`icon-btn sm ${showHidden ? 'on' : ''}`}

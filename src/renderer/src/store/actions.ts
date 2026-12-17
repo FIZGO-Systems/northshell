@@ -10,6 +10,7 @@ import {
 } from '@shared/types'
 import { buildBanner, buildHttpBanner } from '@shared/banner'
 import { APP_NAME } from '@shared/brand'
+import { formatBytes } from '@shared/format'
 import { parseHeaders, usesToken } from '@shared/httpEnv'
 import { parseCurlCommand } from '@shared/httpRequest'
 import { extractVariables, runTests } from '@shared/httpTests'
@@ -449,6 +450,11 @@ export function bindIpc(): () => void {
       store.upsertTransfer(info)
       if (info.state === 'error') store.toast({ kind: 'error', text: `${info.name}: ${info.error ?? 'error'}` })
       if (info.state === 'done' && info.direction === 'download') notifyDownloadsFinished(info.tabId, info.localPath)
+      if (info.state === 'done' && info.direction === 'archive') {
+        const t = makeT(store.settings.language)
+        if (info.warned) store.toast({ kind: 'info', text: t('archiveWarned', { name: info.name }) })
+        else store.toast({ kind: 'success', text: t('archiveCreated', { name: info.name, size: formatBytes(info.total) }) })
+      }
     }),
     api().prompts.onRequest((req) => useApp.getState().pushPrompt(req)),
     api().prompts.onCancel((id) => useApp.getState().popPrompt(id))

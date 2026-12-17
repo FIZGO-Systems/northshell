@@ -1,7 +1,8 @@
 // End-to-end smoke test against the built app (run `npm run build` first).
 // Optional SSH flow: set XMT_E2E_SSH_HOST, XMT_E2E_SSH_PORT, XMT_E2E_SSH_USER, XMT_E2E_SSH_KEY.
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+// Point it at a server without SFTP and the same file steps run through shell commands instead.
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
 import { homedir } from 'node:os'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:http'
@@ -461,6 +462,21 @@ if (ssh.host && ssh.key && ssh.user) {
     await page.click('.modal-foot .btn.primary')
   })
 
+  await step('a server without SFTP offers shell commands for its files, and uses them after a yes', async () => {
+    await page.waitForSelector('.tab.active .dot.connected', { timeout: 20000 })
+    const offer = page.locator('.modal:has-text("На этом сервере нет SFTP")')
+    await Promise.race([offer.waitFor({ timeout: 15000 }), page.waitForSelector('.sftp-path .crumb.last', { timeout: 15000 })])
+    // Nothing to answer on a server that has SFTP.
+    if ((await offer.count()) === 0) return
+    await page.waitForTimeout(300)
+    await shot('26-no-sftp-offer')
+    if ((await offer.locator('.modal-foot .btn').count()) !== 2) throw new Error('the offer needs a yes and a no')
+    await offer.locator('.btn:has-text("Да, обойти SFTP")').click()
+    // The heading says how the files are reached, and the home folder opens.
+    await page.waitForSelector('.sftp-head .title-text:text-is("SSH")', { timeout: 15000 })
+    await page.waitForSelector('.sftp-path .crumb.last', { timeout: 15000 })
+  })
+
     await step('SSH shell connects and runs a command', async () => {
     await page.waitForSelector('.tab.active .dot.connected', { timeout: 20000 })
     await page.waitForTimeout(800)
@@ -537,6 +553,52 @@ if (ssh.host && ssh.key && ssh.user) {
     if ((statSync(file).mode & 0o777) !== 0o600) throw new Error('mode not applied')
   })
 
+  await step('compress a folder into a tar.gz on the server', async () => {
+    const folder = join(homedir(), 'xmt-e2e-pack')
+    const archive = `${folder}.tar.gz`
+    rmSync(folder, { recursive: true, force: true })
+    rmSync(archive, { force: true })
+    mkdirSync(join(folder, 'sub'), { recursive: true })
+    writeFileSync(join(folder, 'a.txt'), 'a')
+    writeFileSync(join(folder, 'sub', "it's b.txt"), 'b')
+    const openCompress = async () => {
+      await page.click('.file-row:has-text("xmt-e2e-pack") >> nth=0', { button: 'right' })
+      await page.click('.ctx-menu button:has-text("Сжать в tar.gz")')
+      await page.waitForSelector('.modal input', { timeout: 3000 })
+      return page.inputValue('.modal input')
+    }
+    try {
+      await page.click('.sftp-head .icon-btn:nth-child(4)')
+      await page.waitForSelector('.file-row:has-text("xmt-e2e-pack")', { timeout: 10000 })
+      const offered = await openCompress()
+      if (offered !== 'xmt-e2e-pack.tar.gz') throw new Error(`offered the name ${offered}`)
+      await page.press('.modal input', 'Enter')
+      // The panel refreshes by itself once the server is done.
+      await page.waitForSelector('.file-row:has-text("xmt-e2e-pack.tar.gz")', { timeout: 20000 })
+      await page.waitForSelector('.transfer.done:has-text("xmt-e2e-pack.tar.gz")', { timeout: 5000 })
+      const listed = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' })
+      for (const entry of ['xmt-e2e-pack/a.txt', "xmt-e2e-pack/sub/it's b.txt"]) {
+        if (!listed.includes(entry)) throw new Error(`the archive lacks ${entry}: ${listed}`)
+      }
+      if (readdirSync(homedir()).some((name) => name.endsWith('.part'))) throw new Error('a temporary file was left behind')
+      await page.waitForTimeout(300)
+      await shot('23-sftp-compress')
+
+      // A name that is taken is not offered again, and typing it does not replace the archive.
+      const second = await openCompress()
+      if (second !== 'xmt-e2e-pack-2.tar.gz') throw new Error(`offered the name ${second} for a second archive`)
+      const before = statSync(archive).mtimeMs
+      await page.fill('.modal input', 'xmt-e2e-pack')
+      await page.press('.modal input', 'Enter')
+      await page.waitForSelector('.transfer.error:has-text("xmt-e2e-pack.tar.gz")', { timeout: 10000 })
+      if (statSync(archive).mtimeMs !== before) throw new Error('an existing archive was replaced')
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+      rmSync(archive, { force: true })
+      await page.click('.sftp-head .icon-btn:nth-child(4)')
+    }
+  })
+
   await step('SFTP delete', async () => {
     for (const name of ['xmt-upload-test.txt', 'xmt-e2e-marker.txt']) {
       await page.click(`.file-row:has-text("${name}")`, { button: 'right' })
@@ -571,6 +633,47 @@ if (ssh.host && ssh.key && ssh.user) {
     } finally {
       rmSync(target, { recursive: true, force: true })
       rmSync(link, { force: true })
+    }
+  })
+
+  await step('force delete removes a folder with rm -rf, after asking, where SFTP has a shell beside it', async () => {
+    const dir = join(homedir(), 'xmt-e2e-force')
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(join(dir, 'deep', 'deeper'), { recursive: true })
+    for (let i = 0; i < 40; i++) writeFileSync(join(dir, 'deep', 'deeper', `f${i}.txt`), 'x')
+    writeFileSync(join(homedir(), 'xmt-e2e-force.txt'), 'a file')
+    try {
+      await page.click('.sftp-head .icon-btn:nth-child(4)')
+      const force = page.locator('.ctx-menu button:has-text("rm -rf")')
+      // Not for a single file: that is one request either way.
+      await page.click('.file-row:has-text("xmt-e2e-force.txt")', { button: 'right' })
+      await page.waitForSelector('.ctx-menu')
+      if ((await force.count()) !== 0) throw new Error('force delete is offered for a file')
+      await page.keyboard.press('Escape')
+      await page.click('.file-row:has(.truncate:text-is("xmt-e2e-force"))', { button: 'right' })
+      await page.waitForSelector('.ctx-menu')
+      const overShell = (await page.textContent('.sftp-head .title-text'))?.trim() === 'SSH'
+      if (overShell) {
+        // Over shell commands the usual delete is rm -rf already.
+        if ((await force.count()) !== 0) throw new Error('force delete is offered without SFTP')
+        await page.keyboard.press('Escape')
+        return
+      }
+      await force.click()
+      const modal = page.locator('.modal:has-text("rm -rf")')
+      await modal.waitFor({ timeout: 3000 })
+      // The whole path, as the server has it — which need not be this machine's.
+      if (!/\/[^\s]*\/xmt-e2e-force(\s|$)/m.test(await modal.locator('.confirm-detail').innerText())) throw new Error('the question does not spell out the path')
+      await page.waitForTimeout(250)
+      await shot('27-force-delete')
+      await modal.locator('.modal-foot .btn.danger').click()
+      await page.waitForSelector('.file-row:has(.truncate:text-is("xmt-e2e-force"))', { state: 'detached', timeout: 10000 })
+      if (existsSync(dir)) throw new Error('the folder is still there')
+      if (!existsSync(join(homedir(), 'xmt-e2e-force.txt'))) throw new Error('a file beside the folder was deleted')
+    } finally {
+      if (await page.$('.modal')) await page.keyboard.press('Escape')
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(join(homedir(), 'xmt-e2e-force.txt'), { force: true })
     }
   })
 

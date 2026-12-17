@@ -22,11 +22,17 @@ function ConfirmDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'confirm' }
       title={dialog.text}
       icon={<AlertTriangle size={18} style={{ color: dialog.danger ? 'var(--danger)' : 'var(--warn)' }} />}
       onClose={() => close(null)}
-      bodyless
+      bodyless={!dialog.detail}
       footer={
         <>
-          <button className="btn ghost" onClick={() => close(null)}>
-            {t('cancel')}
+          <button
+            className="btn ghost"
+            onClick={() => {
+              close(null)
+              dialog.onCancel?.()
+            }}
+          >
+            {dialog.cancelLabel ?? t('cancel')}
           </button>
           <button
             className={`btn ${dialog.danger ? 'danger' : 'primary'}`}
@@ -41,7 +47,7 @@ function ConfirmDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'confirm' }
         </>
       }
     >
-      <div style={{ height: 12 }} />
+      {dialog.detail ? <p className="confirm-detail">{dialog.detail}</p> : <div style={{ height: 12 }} />}
     </Modal>
   )
 }
@@ -77,8 +83,10 @@ function InputDialog({ dialog }: { dialog: Extract<Dialog, { kind: 'input' }> })
         value={value}
         spellCheck={false}
         onFocus={(e) => {
-          const dot = e.target.value.lastIndexOf('.')
-          e.target.setSelectionRange(0, dot > 0 ? dot : e.target.value.length)
+          // The name without its extension, and `.tar.gz` is one extension.
+          const text = e.target.value
+          const dot = /\.tar\.\w+$/i.exec(text)?.index ?? text.lastIndexOf('.')
+          e.target.setSelectionRange(0, dot > 0 ? dot : text.length)
         }}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && value.trim() && submit()}

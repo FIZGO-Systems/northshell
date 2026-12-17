@@ -404,6 +404,16 @@ select.input {
   gap: 14px;
 }
 
+/* The explanation under the question of a confirm dialog. */
+.confirm-detail {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-1);
+}
+
 .modal-foot {
   display: flex;
   justify-content: flex-end;
@@ -473,13 +483,14 @@ select.input {
   }
 }
 
-/* ───────────── Folder picker ───────────── */
+/* A line of explanation under the field of an input dialog. */
 .input-hint {
   margin-top: 6px;
   font-size: 11px;
   color: var(--text-2);
 }
 
+/* ───────────── Folder picker ───────────── */
 .folder-pick {
   max-height: min(40vh, 300px);
   margin-top: 10px;

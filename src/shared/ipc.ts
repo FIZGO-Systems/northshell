@@ -31,9 +31,13 @@ export const IPC = {
 
   sftpList: 'sftp:list',
   sftpHome: 'sftp:home',
+  sftpAccess: 'sftp:access',
+  sftpUseShell: 'sftp:use-shell',
   sftpMkdir: 'sftp:mkdir',
   sftpRename: 'sftp:rename',
   sftpRemove: 'sftp:remove',
+  sftpCanForceRemove: 'sftp:can-force-remove',
+  sftpForceRemove: 'sftp:force-remove',
   sftpUpload: 'sftp:upload',
   sftpUploadDialog: 'sftp:upload-dialog',
   sftpDownload: 'sftp:download',
@@ -43,6 +47,8 @@ export const IPC = {
   sftpCreateFile: 'sftp:create-file',
   sftpChmod: 'sftp:chmod',
   sftpSearch: 'sftp:search',
+  sftpCompress: 'sftp:compress',
+  sftpCancelArchive: 'sftp:cancel-archive',
 
   httpSend: 'http:send',
   httpCancel: 'http:cancel',

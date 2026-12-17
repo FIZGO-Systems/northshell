@@ -258,6 +258,15 @@ export interface MonitorEvent {
   snapshot: MonitorSnapshot
 }
 
+/** How the file panel reaches the server: over SFTP, or with shell commands where the server has no SFTP. */
+export type FileAccess = 'sftp' | 'shell'
+
+/**
+ * What the file panel can use on a connection. `shell-offered`: SFTP does not work, shell
+ * commands would, and the user has not agreed to them for this tab yet.
+ */
+export type FileAccessState = FileAccess | 'shell-offered'
+
 export interface SftpEntry {
   name: string
   path: string
@@ -288,8 +297,9 @@ export interface SearchResult {
   truncated: boolean
 }
 
-export type TransferDirection = 'upload' | 'download'
-export type TransferState = 'queued' | 'running' | 'done' | 'error'
+/** `archive`: nothing is transferred — the server packs files into an archive next to them. */
+export type TransferDirection = 'upload' | 'download' | 'archive'
+export type TransferState = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 
 export interface TransferInfo {
   id: string
@@ -302,6 +312,8 @@ export interface TransferInfo {
   transferred: number
   state: TransferState
   error?: string
+  /** An archive is complete, but tar had something to say: a file changed while it was read. */
+  warned?: boolean
   startedAt: number
   finishedAt?: number
 }

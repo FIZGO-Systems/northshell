@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
+import { isPlainFileName, MAX_ARCHIVE_ITEMS } from '@shared/archiveName'
 import { parseCollectionFile, toPostmanCollection } from '@shared/httpImport'
 import type { SavedRequest } from '@shared/httpWorkspace'
 import { IPC } from '@shared/ipc'
@@ -54,6 +55,7 @@ interface IpcDeps {
 const id = z.string().min(1).max(128)
 const remotePath = z.string().min(1).max(4096)
 const absolutePath = remotePath.refine((p) => p.startsWith('/'), 'Path must be absolute')
+const fileName = z.string().min(1).max(255).refine(isPlainFileName, 'Not a usable file name')
 const quickTarget = z.object({
   host: z.string().min(1).max(255),
   port: z.number().int().min(1).max(65535),
@@ -241,12 +243,16 @@ export function registerIpc(deps: IpcDeps): void {
   )
 
   handle(IPC.sftpHome, (tabId) => deps.sftp.home(id.parse(tabId)))
+  handle(IPC.sftpAccess, (tabId) => deps.sftp.access(id.parse(tabId)))
+  handle(IPC.sftpUseShell, (tabId) => deps.sftp.useShell(id.parse(tabId)))
   handle(IPC.sftpList, (tabId, path) => deps.sftp.list(id.parse(tabId), remotePath.parse(path)))
   handle(IPC.sftpMkdir, (tabId, path) => deps.sftp.mkdir(id.parse(tabId), remotePath.parse(path)))
   handle(IPC.sftpRename, (tabId, from, to) =>
     deps.sftp.rename(id.parse(tabId), remotePath.parse(from), remotePath.parse(to))
   )
   handle(IPC.sftpRemove, (tabId, path) => deps.sftp.remove(id.parse(tabId), remotePath.parse(path)))
+  handle(IPC.sftpCanForceRemove, (tabId) => deps.sftp.canForceRemove(id.parse(tabId)))
+  handle(IPC.sftpForceRemove, (tabId, path) => deps.sftp.forceRemove(id.parse(tabId), absolutePath.parse(path)))
   handle(IPC.sftpUpload, (tabId, dir, paths) =>
     deps.sftp.upload(id.parse(tabId), remotePath.parse(dir), z.array(z.string().min(1).max(4096)).max(1000).parse(paths))
   )
@@ -273,6 +279,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.sftpSearch, (tabId, dir, query) =>
     deps.sftp.search(id.parse(tabId), absolutePath.parse(dir), z.string().min(1).max(200).parse(query))
   )
+  handle(IPC.sftpCompress, (tabId, dir, names, archive) =>
+    deps.sftp.compress(id.parse(tabId), absolutePath.parse(dir), z.array(fileName).min(1).max(MAX_ARCHIVE_ITEMS).parse(names), fileName.parse(archive))
+  )
+  handle(IPC.sftpCancelArchive, (transferId) => deps.sftp.cancelArchive(id.parse(transferId)))
   handle(IPC.sftpDownload, async (tabId, paths, ask) => {
     let target = downloadDir(deps)
     const win = deps.window()

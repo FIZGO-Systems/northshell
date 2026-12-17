@@ -111,7 +111,19 @@ export type Dialog =
   | { kind: 'command-vars'; snippet: CommandSnippet; tabId: string }
   | { kind: 'settings' }
   | { kind: 'session-import'; result: ImportFileResult }
-  | { kind: 'confirm'; text: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }
+  | {
+      kind: 'confirm'
+      text: string
+      /** A longer explanation under the question. */
+      detail?: string
+      confirmLabel: string
+      /** In place of "Cancel", when the other button is an answer of its own. */
+      cancelLabel?: string
+      danger?: boolean
+      onConfirm: () => void
+      /** Called for the other button only — not when the dialog is dismissed without an answer. */
+      onCancel?: () => void
+    }
   | { kind: 'input'; title: string; value: string; hint?: string; confirmLabel: string; onSubmit: (value: string) => void }
 
 const HISTORY = 60
