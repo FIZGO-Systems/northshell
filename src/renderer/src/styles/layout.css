@@ -143,6 +143,27 @@
   opacity: 0.45;
 }
 
+/* Where a dragged session lands among the others: a line on the side of the row it goes to. */
+.session-row.drop-before::before,
+.session-row.drop-after::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.session-row.drop-before::before {
+  top: -1px;
+}
+
+.session-row.drop-after::before {
+  bottom: -1px;
+}
+
 .session-row {
   position: relative;
   display: flex;

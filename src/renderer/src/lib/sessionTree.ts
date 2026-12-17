@@ -1,4 +1,4 @@
-import { folderName, isWithinFolder, joinFolder, MAX_FOLDER_LENGTH, rebaseFolder, splitFolder } from '@shared/sessionFolders'
+import { compareSessions, folderName, isWithinFolder, joinFolder, MAX_FOLDER_LENGTH, rebaseFolder, splitFolder } from '@shared/sessionFolders'
 
 /** The sidebar's folder tree, what is collapsed in it, and where a dragged row may be dropped. */
 
@@ -23,18 +23,22 @@ export interface SessionTree<S> {
 interface Listed {
   name: string
   folder: string
+  order?: number
 }
 
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name)
 
 function sortFolder<S extends Listed>(folder: SessionFolder<S>): number {
   folder.folders.sort(byName)
-  folder.sessions.sort(byName)
+  folder.sessions.sort(compareSessions)
   folder.total = folder.sessions.length + folder.folders.reduce((sum, child) => sum + sortFolder(child), 0)
   return folder.total
 }
 
-/** Groups sessions by folder path. Folders and sessions are in name order, folders first. */
+/**
+ * Groups sessions by folder path, folders first. Folders are in name order; so are sessions, except
+ * the ones that were put in place by hand, which lead their folder in that order.
+ */
 export function buildSessionTree<S extends Listed>(sessions: readonly S[]): SessionTree<S> {
   const root: SessionFolder<S> = { path: '', name: '', folders: [], sessions: [], total: 0 }
   const index = new Map<string, SessionFolder<S>>([['', root]])
@@ -116,6 +120,28 @@ export function dropResult(item: DragItem, target: string): string | null {
   if (isWithinFolder(target, item.path)) return null
   const moved = joinFolder([...splitFolder(target), folderName(item.path)])
   return moved === item.path ? null : moved
+}
+
+/**
+ * What dropping the session `id` just before or just after the session `targetId` does: the
+ * target's folder and the ids of all its sessions in their new order, the dropped one among them.
+ * Null when that leaves everything where it is. `sessions` are all of them, not only the ones a
+ * search shows: a hidden session keeps its place between its neighbours.
+ */
+export function placeSession<S extends Listed & { id: string }>(
+  sessions: readonly S[],
+  id: string,
+  targetId: string,
+  after: boolean
+): { folder: string; ids: string[] } | null {
+  const moving = sessions.find((s) => s.id === id)
+  const target = sessions.find((s) => s.id === targetId)
+  if (!moving || !target || moving === target) return null
+  const before = sessions.filter((s) => s.folder === target.folder).sort(compareSessions)
+  const ids = before.filter((s) => s !== moving).map((s) => s.id)
+  ids.splice(ids.indexOf(targetId) + (after ? 1 : 0), 0, id)
+  if (moving.folder === target.folder && ids.every((x, i) => x === before[i].id)) return null
+  return { folder: target.folder, ids }
 }
 
 /** False when turning the folder `from` into `to` would make some folder path too long to save. */

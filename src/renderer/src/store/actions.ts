@@ -193,6 +193,16 @@ export async function moveSessionsToFolder(ids: string[], folder: string): Promi
   }
 }
 
+/** Gives the sessions of a folder the order of `ids`; with no ids the folder is back in name order. */
+export async function arrangeSessions(folder: string, ids: string[]): Promise<void> {
+  try {
+    await api().sessions.arrange(folder, ids)
+    await reloadSessions()
+  } catch (err) {
+    useApp.getState().toast({ kind: 'error', text: errorMessage(err) })
+  }
+}
+
 /**
  * Turns the folder `from` into `to` with everything in it: a rename, a move, or the removal of a
  * level. With `confirmMerge` it asks first when `to` is already a folder, since two folders that

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compareFolders,
+  compareSessions,
   folderAncestry,
   folderLevelName,
   folderName,
@@ -100,5 +101,21 @@ describe('listFolders', () => {
 
   it('puts a folder right before its own subfolders', () => {
     expect(['a b', 'a / z', 'a', 'a / b'].sort(compareFolders)).toEqual(['a', 'a / b', 'a / z', 'a b'])
+  })
+})
+
+describe('compareSessions', () => {
+  const names = (list: { name: string; order?: number }[]): string[] => [...list].sort(compareSessions).map((s) => s.name)
+
+  it('orders sessions by name when none was put in place by hand', () => {
+    expect(names([{ name: 'web' }, { name: 'api' }, { name: 'db' }])).toEqual(['api', 'db', 'web'])
+  })
+
+  it('puts the placed ones first, in their order, and the others after them by name', () => {
+    expect(names([{ name: 'new' }, { name: 'web', order: 0 }, { name: 'added' }, { name: 'api', order: 1 }])).toEqual(['web', 'api', 'added', 'new'])
+  })
+
+  it('falls back to the name for two sessions at the same place', () => {
+    expect(names([{ name: 'web copy', order: 2 }, { name: 'api', order: 3 }, { name: 'web', order: 2 }])).toEqual(['web', 'web copy', 'api'])
   })
 })

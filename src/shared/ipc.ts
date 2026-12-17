@@ -9,6 +9,7 @@ export const IPC = {
   sessionsImportApply: 'sessions:import-apply',
   sessionsSetFolder: 'sessions:set-folder',
   sessionsMoveFolder: 'sessions:move-folder',
+  sessionsArrange: 'sessions:arrange',
 
   commandsList: 'commands:list',
   commandsSave: 'commands:save',

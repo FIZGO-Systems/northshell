@@ -285,3 +285,111 @@ describe('SessionStore — tunnels', () => {
     expect(store.list()[0].tunnels).toEqual([{ id: expect.any(String), type: 'local', listenPort: 5433, targetHost: 'localhost', targetPort: 5432, enabled: true }])
   })
 })
+
+describe('SessionStore — order within a folder', () => {
+  function withSessions(folders: Record<string, string>): { store: SessionStore; path: string; ids: Record<string, string> } {
+    const { store, path } = setup()
+    const ids: Record<string, string> = {}
+    for (const [name, folder] of Object.entries(folders)) {
+      ids[name] = store.save({ ...base, kind: 'ssh', name, folder, host: `${name}.example.com`, port: 22 }).id
+    }
+    return { store, path, ids }
+  }
+  const places = (store: SessionStore): Record<string, string> =>
+    Object.fromEntries(store.list().map((s) => [s.name, `${s.folder}#${s.order ?? '-'}`]))
+
+  it('has no place for a session until it is given one', () => {
+    const { store, path } = withSessions({ a: 'lab', b: '' })
+    expect(places(store)).toEqual({ a: 'lab#-', b: '#-' })
+    expect(readFileSync(path, 'utf8')).not.toContain('"order"')
+  })
+
+  it('gives the sessions of a folder the order of the list', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab', c: 'lab', d: 'prod' })
+    expect(store.arrange('lab', [ids.c, ids.a, ids.b])).toBe(3)
+    expect(places(store)).toEqual({ a: 'lab#1', b: 'lab#2', c: 'lab#0', d: 'prod#-' })
+    expect(store.arrange('lab', [ids.c, ids.b, ids.a])).toBe(2)
+    expect(places(store)).toEqual({ a: 'lab#2', b: 'lab#1', c: 'lab#0', d: 'prod#-' })
+    expect(store.arrange('lab', [ids.c, ids.b, ids.a])).toBe(0)
+  })
+
+  it('moves a listed session in from another folder, at its place', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab', c: 'prod', d: '' })
+    expect(store.arrange('lab', [ids.a, ids.c, ids.d, ids.b])).toBe(4)
+    expect(places(store)).toEqual({ a: 'lab#0', b: 'lab#3', c: 'lab#1', d: 'lab#2' })
+  })
+
+  it('takes the place from a session of the folder that is not listed, and only of that folder', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab', c: 'prod' })
+    store.arrange('lab', [ids.b, ids.a])
+    store.arrange('prod', [ids.c])
+    expect(store.arrange('lab', [ids.a])).toBe(2)
+    expect(places(store)).toEqual({ a: 'lab#0', b: 'lab#-', c: 'prod#0' })
+  })
+
+  it('puts a folder back in name order for an empty list', () => {
+    const { store, path, ids } = withSessions({ a: '', b: '', c: 'lab' })
+    store.arrange('', [ids.b, ids.a])
+    store.arrange('lab', [ids.c])
+    expect(store.arrange('', [])).toBe(2)
+    expect(places(store)).toEqual({ a: '#-', b: '#-', c: 'lab#0' })
+    const before = readFileSync(path, 'utf8')
+    expect(store.arrange('', [])).toBe(0)
+    expect(readFileSync(path, 'utf8')).toBe(before)
+  })
+
+  it('ignores unknown ids and counts an id once', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab' })
+    expect(store.arrange('lab', [ids.b, 'nope', ids.b, ids.a])).toBe(2)
+    expect(places(store)).toEqual({ a: 'lab#1', b: 'lab#0' })
+    expect(() => store.arrange('x'.repeat(101), [ids.a])).toThrow(/too long/)
+  })
+
+  it('keeps everything else of an arranged session, the secret included', () => {
+    const { store } = setup()
+    const saved = store.save({ ...base, kind: 'ssh', name: 'a', folder: 'lab', host: 'a.example.com', port: 2200, username: 'ops', secret: 'hunter2' })
+    store.arrange('prod / web', [saved.id])
+    expect(store.get(saved.id)).toMatchObject({ ...saved, folder: 'prod / web', order: 0 })
+    expect(store.getSecret(saved.id)).toBe('hunter2')
+  })
+
+  it('keeps the place of an edited session, and drops it when the editor moves the session', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab' })
+    store.arrange('lab', [ids.b, ids.a])
+    const edit = (folder: string): unknown => store.save({ ...base, kind: 'ssh', id: ids.a, name: 'renamed', folder, host: 'a.example.com', port: 22 })
+    edit('lab')
+    expect(places(store)).toEqual({ renamed: 'lab#1', b: 'lab#0' })
+    edit('prod')
+    expect(places(store)).toEqual({ renamed: 'prod#-', b: 'lab#0' })
+  })
+
+  it('drops the place of a session that is moved to another folder', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab' })
+    store.arrange('lab', [ids.b, ids.a])
+    expect(store.setFolder([ids.a, ids.b], 'lab')).toBe(0)
+    expect(store.setFolder([ids.a], 'prod')).toBe(1)
+    expect(places(store)).toEqual({ a: 'prod#-', b: 'lab#0' })
+  })
+
+  it('keeps the order of a renamed folder', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab / eu' })
+    store.arrange('lab', [ids.a])
+    store.arrange('lab / eu', [ids.b])
+    store.moveFolder('lab', 'test')
+    expect(places(store)).toEqual({ a: 'test#0', b: 'test / eu#0' })
+  })
+
+  it('puts a copy at the place of the session it was made from', () => {
+    const { store, ids } = withSessions({ a: 'lab', b: 'lab' })
+    store.arrange('lab', [ids.b, ids.a])
+    store.duplicate(ids.b)
+    expect(places(store)).toEqual({ a: 'lab#1', b: 'lab#0', 'b copy': 'lab#0' })
+  })
+
+  it('reads a place that is not a number as none', () => {
+    const { store, path, ids } = withSessions({ a: 'lab' })
+    store.arrange('lab', [ids.a])
+    writeFileSync(path, readFileSync(path, 'utf8').replace('"order": 0', '"order": "first"'))
+    expect(store.list()[0].order).toBeUndefined()
+  })
+})

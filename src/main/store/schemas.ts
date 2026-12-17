@@ -19,6 +19,9 @@ export const folderSchema = z
 
 export const sessionIdsSchema = z.array(z.string().min(1).max(64)).min(1).max(10_000)
 
+/** The sessions of one folder in the order they are to have; empty: back to name order. */
+export const sessionOrderSchema = z.array(z.string().min(1).max(64)).max(10_000)
+
 export const tunnelSchema = z
   .object({
     id: z.string().min(1).max(64),
