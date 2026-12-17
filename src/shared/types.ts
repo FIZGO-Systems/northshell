@@ -68,7 +68,8 @@ export interface AppSettings {
   cursorBlink: boolean
   scrollback: number
   copyOnSelect: boolean
-  rightClickPaste: boolean
+  /** Right click pastes (or copies the selection) instead of opening the terminal menu. */
+  pasteOnRightClick: boolean
   /** MobaXterm-style info box printed when an SSH session connects. */
   terminalBanner: boolean
   /** MobaXterm-style colouring of IPs, URLs and keywords in terminal output. */
@@ -394,4 +395,8 @@ export type MenuAction =
   | 'clear'
   | 'next-tab'
   | 'prev-tab'
+  | 'split-horizontal'
+  | 'split-vertical'
+  | 'next-pane'
+  | 'prev-pane'
   | `tab-${number}`

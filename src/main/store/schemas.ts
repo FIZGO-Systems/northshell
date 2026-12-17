@@ -108,7 +108,7 @@ export const settingsShape = z.object({
     cursorBlink: z.boolean(),
     scrollback: z.number().int().min(100).max(200000),
     copyOnSelect: z.boolean(),
-    rightClickPaste: z.boolean(),
+    pasteOnRightClick: z.boolean(),
     terminalBanner: z.boolean(),
     outputHighlight: z.boolean(),
     localShell: z.string().max(512),

@@ -24,7 +24,8 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 
 **Terminal**
 - Local shell and SSH sessions in tabs, powered by xterm.js with GPU rendering, true colour and full Unicode.
-- Find in output, clickable links, copy on select and right-click paste (optional).
+- **Split panes, as in Terminator:** right-click a terminal and choose **Split horizontally** or **Split vertically**; every pane can be split again. A pane of an SSH tab opens another connection of the same session, a pane of a local tab another shell. Drag the line between panes to resize them (double-click evens them out); the file browser, monitor and status bar follow the pane that has the focus.
+- Find in output, clickable links, copy on select. Right click opens the terminal menu (copy, paste, split, close); switch on **Right-click paste** in the settings to paste with it instead, then the menu opens with Shift + right click.
 - Broadcast input to every connected tab (MultiExec), one-click reconnect.
 - Edit the command line like text: `⌘A` selects the command you are typing, `⌫` deletes it and typing replaces it (`⌘A` again selects all output); a part selected with the mouse is deleted or replaced the same way. `Ctrl+A` still jumps to the line start.
 - Optional MobaXterm-style output highlighting (IP addresses, URLs, `error` / `warning` / `ok` keywords) and a session info box on connect.
@@ -185,7 +186,9 @@ Screenshots were taken against a demo project; host and user names are placehold
 | HTTP workspace | `⇧⌘R` |
 | Send the request / save it | `⌘↩` / `⌘S` |
 | Command palette | `⌘P` |
-| Close tab or editor | `⌘W` |
+| Split the terminal: side by side / one above the other | `⌘D` / `⇧⌘D` |
+| Next / previous pane | `⌘]` / `⌘[` |
+| Close pane, tab or editor | `⌘W` |
 | Switch tab | `⌘1` … `⌘9`, `⌃Tab`, `⌃⇧Tab` |
 | Find in terminal or editor | `⌘F` |
 | Clear terminal | `⌘K` |

@@ -38,6 +38,9 @@ export function buildMenu(getWindow: () => BrowserWindow | null): void {
         { label: 'Import from Royal TSX…', click: send('import-royal-tsx') },
         { label: 'Command Palette', accelerator: 'CmdOrCtrl+P', click: send('palette') },
         { type: 'separator' },
+        { label: 'Split Horizontally', accelerator: 'CmdOrCtrl+Shift+D', click: send('split-horizontal') },
+        { label: 'Split Vertically', accelerator: 'CmdOrCtrl+D', click: send('split-vertical') },
+        { type: 'separator' },
         { label: 'Close Tab', accelerator: 'CmdOrCtrl+W', click: send('close-tab') }
       ]
     },
@@ -78,6 +81,8 @@ export function buildMenu(getWindow: () => BrowserWindow | null): void {
       submenu: [
         { label: 'Next Tab', accelerator: 'Ctrl+Tab', click: send('next-tab') },
         { label: 'Previous Tab', accelerator: 'Ctrl+Shift+Tab', click: send('prev-tab') },
+        { label: 'Next Pane', accelerator: 'CmdOrCtrl+]', click: send('next-pane') },
+        { label: 'Previous Pane', accelerator: 'CmdOrCtrl+[', click: send('prev-pane') },
         { type: 'separator' },
         ...tabItems,
         { type: 'separator' },

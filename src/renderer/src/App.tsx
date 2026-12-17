@@ -18,7 +18,8 @@ import { TerminalArea } from './components/TerminalArea'
 import { Toasts } from './components/Toasts'
 import { TooltipLayer } from './components/TooltipLayer'
 import { UpdateBanner } from './components/UpdateBanner'
-import { activateRelative, bindIpc, closeTab, openLocal, pickImportFile, setPanelOpen } from './store/actions'
+import { focusedPane, groupTabs } from './lib/tabGroups'
+import { activateRelative, bindIpc, closeTab, focusPaneRelative, openLocal, pickImportFile, setPanelOpen, splitTab } from './store/actions'
 import { useApp } from './store/appStore'
 import { registry } from './terminal/registry'
 import { getTerminalTheme } from './terminal/themes'
@@ -122,8 +123,8 @@ export function App() {
       const store = useApp.getState()
       const current = store.tabs.find((t) => t.id === store.activeId)
       if (action.startsWith('tab-')) {
-        const tab = store.tabs[Number(action.slice(4)) - 1]
-        if (tab) store.setActive(tab.id)
+        const group = groupTabs(store.tabs)[Number(action.slice(4)) - 1]
+        if (group) store.setActive(focusedPane(group, store.groupFocus).id)
         return
       }
       switch (action) {
@@ -177,6 +178,18 @@ export function App() {
           break
         case 'prev-tab':
           activateRelative(-1)
+          break
+        case 'split-horizontal':
+          if (current) splitTab(current.id, 'column')
+          break
+        case 'split-vertical':
+          if (current) splitTab(current.id, 'row')
+          break
+        case 'next-pane':
+          focusPaneRelative(1)
+          break
+        case 'prev-pane':
+          focusPaneRelative(-1)
           break
       }
     }

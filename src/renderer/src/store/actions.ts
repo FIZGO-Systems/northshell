@@ -20,7 +20,9 @@ import { listFolders, MAX_FOLDER_LENGTH, normalizeFolder } from '@shared/session
 import type { ImportSource } from '@shared/sessionImport'
 import { commandText, placeholders } from '@shared/snippets'
 import { makeT } from '../lib/i18n'
+import { neighbourPane, type SplitDir } from '../lib/paneLayout'
 import { folderMoveFits } from '../lib/sessionTree'
+import { relativeGroupPane } from '../lib/tabGroups'
 import { errorMessage } from '../lib/util'
 import { registry } from '../terminal/registry'
 import { EMPTY_HTTP_PANEL, useApp, type HttpRunResult, type Tab } from './appStore'
@@ -61,7 +63,7 @@ export function runSnippet(snippet: CommandSnippet, tabId: string, run: boolean)
 function openTab(target: OpenTarget, meta: Pick<Tab, 'title' | 'color' | 'kind' | 'sessionId' | 'sftpEnabled'>): string {
   const id = crypto.randomUUID()
   registry.create(id, useApp.getState().settings)
-  useApp.getState().addTab({ id, target, status: 'connecting', ...meta })
+  useApp.getState().addTab({ id, group: id, target, status: 'connecting', ...meta })
   return id
 }
 
@@ -119,18 +121,60 @@ export function reconnectTab(tabId: string): void {
   connectTab(tabId)
 }
 
+/** Closes one terminal: a whole tab, or one pane of a split tab. */
 export function closeTab(tabId: string): void {
   void api().term.close(tabId)
   registry.dispose(tabId)
   useApp.getState().removeTab(tabId)
 }
 
+/** Closes a tab of the tab bar with all its panes. */
+export function closeGroup(group: string): void {
+  for (const tab of useApp.getState().tabs.filter((t) => t.group === group)) closeTab(tab.id)
+}
+
+/** A pane narrower or lower than this is not split again. */
+const MIN_SPLIT_COLS = 20
+const MIN_SPLIT_ROWS = 6
+
+/**
+ * Splits a terminal the way Terminator does: `row` puts the new pane beside it, `column` below it.
+ * The new pane is a terminal of its own — another connection of the same session, or another
+ * local shell — so the two never share a shell.
+ */
+export function splitTab(tabId: string, dir: SplitDir): string | null {
+  const store = useApp.getState()
+  const tab = store.tabs.find((t) => t.id === tabId)
+  if (!tab || tab.kind === 'http') return null
+  const { cols, rows } = registry.size(tabId)
+  if (dir === 'row' ? cols < MIN_SPLIT_COLS : rows < MIN_SPLIT_ROWS) {
+    store.toast({ kind: 'info', text: makeT(store.settings.language)('paneTooSmall') })
+    return null
+  }
+  const id = crypto.randomUUID()
+  registry.create(id, store.settings)
+  store.addPane(
+    { id, group: tab.group, title: tab.title, color: tab.color, kind: tab.kind, target: tab.target, sessionId: tab.sessionId, sftpEnabled: tab.sftpEnabled, status: 'connecting' },
+    tabId,
+    dir
+  )
+  return id
+}
+
 export function activateRelative(delta: number): void {
-  const { tabs, activeId, setActive } = useApp.getState()
-  if (tabs.length === 0) return
-  const idx = tabs.findIndex((t) => t.id === activeId)
-  const next = (idx + delta + tabs.length) % tabs.length
-  setActive(tabs[next].id)
+  const store = useApp.getState()
+  const next = relativeGroupPane(store, delta)
+  if (next) store.setActive(next)
+}
+
+/** Moves the focus to the next or previous pane of the current tab. */
+export function focusPaneRelative(delta: number): void {
+  const store = useApp.getState()
+  const tab = store.tabs.find((t) => t.id === store.activeId)
+  const layout = tab && store.layouts[tab.group]
+  if (!tab || !layout) return
+  const next = neighbourPane(layout, tab.id, delta)
+  if (next !== tab.id) store.setActive(next)
 }
 
 export async function reloadSessions(): Promise<void> {

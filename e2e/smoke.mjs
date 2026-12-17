@@ -152,6 +152,79 @@ await step('a word selected with the mouse inside the command is deleted by ⌫'
   await waitForExact(marker, 'keep\n')
 })
 
+await step('split a terminal from its right-click menu: own shell per pane, resize, close', async () => {
+  const panes = () => page.locator('.term-pane.shown')
+  const box = (i) => panes().nth(i).boundingBox()
+  const pidOf = async (file) => {
+    await page.keyboard.type(`echo "pid $$" > '${file}'\n`)
+    await waitForFile(file, 'pid ')
+    return readFileSync(file, 'utf8').trim()
+  }
+  const first = await pidOf(join(dataDir, 'pane-1.txt'))
+
+  await page.click('.term-host.active', { button: 'right' })
+  await page.click('.ctx-menu button:has-text("Разделить по вертикали")')
+  await page.waitForFunction(() => document.querySelectorAll('.term-pane.shown').length === 2, null, { timeout: 5000 })
+  await page.waitForSelector('.term-pane.shown.focused .xterm-screen', { timeout: 10000 })
+  await page.waitForTimeout(1500)
+  const [a, b] = [await box(0), await box(1)]
+  if (Math.abs(a.width - b.width) > 2 || b.x < a.x + a.width - 2 || Math.abs(a.y - b.y) > 1) throw new Error(`side by side: ${JSON.stringify([a, b])}`)
+  if ((await page.textContent('.tab.active .tab-panes'))?.trim() !== '2') throw new Error('the tab does not show two panes')
+  const second = await pidOf(join(dataDir, 'pane-2.txt'))
+  if (!first || !second || first === second) throw new Error(`panes share a shell: ${first} / ${second}`)
+
+  await page.click('.term-host.active', { button: 'right' })
+  await page.click('.ctx-menu button:has-text("Разделить по горизонтали")')
+  await page.waitForFunction(() => document.querySelectorAll('.term-pane.shown').length === 3, null, { timeout: 5000 })
+  await page.waitForTimeout(1500)
+  const [, upper, lower] = [await box(0), await box(1), await box(2)]
+  if (Math.abs(upper.x - lower.x) > 1 || lower.y < upper.y + upper.height - 2) throw new Error(`stacked: ${JSON.stringify([upper, lower])}`)
+  const third = await pidOf(join(dataDir, 'pane-3.txt'))
+  if (third === first || third === second) throw new Error('the third pane shares a shell')
+
+  // The new shell got the size of its pane, not of the whole tab.
+  const size = join(dataDir, 'pane-3-size.txt')
+  await page.keyboard.type(`echo "$COLUMNS $LINES" > '${size}'\n`)
+  await waitForFile(size, ' ')
+  const [cols, rows] = readFileSync(size, 'utf8').trim().split(' ').map(Number)
+  const full = readFileSync(join(dataDir, 'size.txt'), 'utf8').trim().split(' ').map(Number)
+  if (!(cols < full[0] * 0.6 && rows < full[1] * 0.6)) throw new Error(`pane size ${cols}x${rows} of ${full.join('x')}`)
+
+  // Dragging the divider between left and right gives the left pane more room.
+  const divider = await page.locator('.pane-divider.row').boundingBox()
+  // A quarter down, clear of the point where the divider of the right half meets it.
+  const y = divider.y + divider.height / 4
+  await page.mouse.move(divider.x + divider.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(divider.x + divider.width / 2 + 120, y, { steps: 6 })
+  await page.mouse.up()
+  const wider = await box(0)
+  if (wider.width - a.width < 100) throw new Error(`divider drag: ${a.width} → ${wider.width}`)
+  await page.waitForTimeout(300)
+  await shot('24-split-panes')
+
+  // Clicking a pane gives it the keyboard.
+  await page.locator('.term-pane.shown .term-host').first().click()
+  const again = await pidOf(join(dataDir, 'pane-1-again.txt'))
+  if (again !== first) throw new Error(`the first pane is another shell now: ${first} → ${again}`)
+
+  // Closing panes gives the room back; the tab and its first shell stay.
+  for (const left of [2, 1]) {
+    await page.locator('.term-pane.shown .term-host').last().click({ button: 'right' })
+    await page.click('.ctx-menu button:has-text("Закрыть панель")')
+    await page.waitForFunction((n) => document.querySelectorAll('.term-pane.shown').length === n, left, { timeout: 5000 })
+  }
+  if (await page.locator('.tab.active .tab-panes').count()) throw new Error('the tab still shows a pane count')
+  if (await page.locator('.pane-divider').count()) throw new Error('a divider is left')
+  const alone = await box(0)
+  const area = await page.locator('.terminal-area').boundingBox()
+  if (Math.abs(alone.width - area.width) > 1 || Math.abs(alone.height - area.height) > 1) throw new Error('the last pane does not fill the tab')
+  await page.waitForTimeout(400)
+  const last = await pidOf(join(dataDir, 'pane-1-last.txt'))
+  if (last !== first) throw new Error('the remaining pane is not the first shell')
+  await page.keyboard.type('clear\n')
+})
+
 await step('status bar shows local stats', async () => {
   await page.waitForFunction(() => document.querySelector('.statusbar')?.textContent?.includes('%'), null, { timeout: 15000 })
   await shot('02-local-terminal')
@@ -706,6 +779,47 @@ if (ssh.host && ssh.key && ssh.user) {
       if (await page.$('.modal.full')) await page.keyboard.press('Escape')
     }
     await page.click('.sb-toggle')
+  })
+
+  await step('splitting an SSH terminal opens a second connection of the same session', async () => {
+    const [one, two] = ['xmt-e2e-split-1.txt', 'xmt-e2e-split-2.txt'].map((f) => join(homedir(), f))
+    // $SSH_CONNECTION is "client-ip client-port server-ip server-port": the client port tells connections apart.
+    const connection = async (file, word) => {
+      await page.keyboard.type(`echo "${word} $SSH_CONNECTION" > '${file.split('/').pop()}'\n`)
+      await waitForFile(file, `${word} `)
+      return readFileSync(file, 'utf8').trim().split(' ').slice(1)
+    }
+    await page.click('.term-host.active')
+    const first = await connection(one, 'one')
+
+    await page.click('.term-host.active', { button: 'right' })
+    await page.click('.ctx-menu button:has-text("Разделить по вертикали")')
+    await page.waitForFunction(() => document.querySelectorAll('.term-pane.shown').length === 2, null, { timeout: 5000 })
+    // The tab shows the pane that has the focus — the new one — so its dot is the new connection's.
+    await page.waitForSelector('.tab.active .dot.connected', { timeout: 20000 })
+    await page.waitForTimeout(800)
+    const second = await connection(two, 'two')
+    if (first.length !== 4 || second.length !== 4) throw new Error(`no SSH connection in a pane: ${first} / ${second}`)
+    if (first[1] === second[1]) throw new Error(`both panes use one connection: ${first.join(' ')}`)
+    if (first[3] !== second[3]) throw new Error('the new pane went to another server')
+    if ((await page.locator('.tabs .tab[role="tab"]').count()) !== (await page.locator('.tabs .tab[role="tab"]:not(:has(.tab-panes))').count()) + 1) {
+      throw new Error('the split shows as more than one tab')
+    }
+    await page.waitForTimeout(400)
+    await shot('25-ssh-split')
+
+    // One pane ending leaves the other alone.
+    await page.keyboard.type('exit\n')
+    await page.waitForSelector('.term-pane.focused .term-overlay', { timeout: 10000 })
+    if ((await page.locator('.term-overlay').count()) !== 1) throw new Error('the other pane shows as ended too')
+    await page.click('.term-pane.focused .term-overlay .btn.ghost')
+    await page.waitForFunction(() => document.querySelectorAll('.term-pane.shown').length === 1, null, { timeout: 5000 })
+    await page.waitForSelector('.tab.active .dot.connected', { timeout: 5000 })
+    await page.waitForTimeout(300)
+    const still = await connection(one, 'still')
+    if (still[1] !== first[1]) throw new Error('the first pane lost its connection')
+    rmSync(one, { force: true })
+    rmSync(two, { force: true })
   })
 
   await step('reconnect after remote exit', async () => {

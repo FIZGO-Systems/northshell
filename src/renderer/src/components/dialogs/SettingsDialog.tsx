@@ -243,7 +243,12 @@ export function SettingsDialog() {
       <div>
         <Switch on={settings.cursorBlink} onChange={(v) => update({ cursorBlink: v })} label={t('cursorBlink')} />
         <Switch on={settings.copyOnSelect} onChange={(v) => update({ copyOnSelect: v })} label={t('copyOnSelect')} />
-        <Switch on={settings.rightClickPaste} onChange={(v) => update({ rightClickPaste: v })} label={t('rightClickPaste')} />
+        <Switch
+          on={settings.pasteOnRightClick}
+          onChange={(v) => update({ pasteOnRightClick: v })}
+          label={t('rightClickPaste')}
+          hint={t('rightClickPasteHint')}
+        />
         <Switch
           on={settings.selectAllPicksCommand}
           onChange={(v) => update({ selectAllPicksCommand: v })}
