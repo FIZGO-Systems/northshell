@@ -92,6 +92,11 @@
   font-weight: inherit;
 }
 
+/* An icon button in a header keeps its icon in the middle, which the rule above would push to the left. */
+.sidebar-section .icon-btn {
+  display: inline-grid;
+}
+
 /* Session folders: a folder is its header and everything in it, so the whole of it takes a drop. */
 .session-folder {
   border-radius: var(--radius-s);

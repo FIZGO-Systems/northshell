@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS } from '@shared/defaults'
 import { endpointOf, normalizeBaseUrl } from '@shared/httpEnv'
-import { MAX_FOLDER_LENGTH, normalizeFolder, rebaseFolder } from '@shared/sessionFolders'
+import { compareSessions, MAX_FOLDER_LENGTH, normalizeFolder, rebaseFolder } from '@shared/sessionFolders'
 import { folderOfPath, type ImportedSession } from '@shared/sessionImport'
 import { findTunnelProblem, type TunnelConfig } from '@shared/tunnels'
 import type { SessionConfig, SessionInput } from '@shared/types'
@@ -263,21 +263,62 @@ export class SessionStore {
    * another folder, or — when `to` is its parent — the removal of that level, which leaves the
    * sessions one level up. Nothing changes when a path would become too long. Returns how many
    * sessions moved.
+   *
+   * Sessions that land in a folder which already has sessions of its own come after those: placed
+   * by hand after the ones placed there, in the order they had; or, where nothing in that folder
+   * was placed, in name order like the rest of it. A folder that is new to them keeps their places.
    */
   moveFolder(from: string, to: string): number {
     const source = normalizeFolder(from)
     if (!source) return 0
-    let moved = 0
-    const next = this.all().map((s) => {
+    const sessions = this.all()
+    const moves = new Map<StoredSession, string>()
+    for (const s of sessions) {
       const current = folderOf(s)
       const folder = rebaseFolder(current, source, to)
-      if (folder === current) return s
+      if (folder === current) continue
       if (folder.length > MAX_FOLDER_LENGTH) throw new Error('The folder path is too long')
-      moved++
-      return { ...s, folder }
-    })
-    if (moved > 0) this.persist(next)
-    return moved
+      moves.set(s, folder)
+    }
+    if (moves.size === 0) return 0
+
+    const occupied = new Set<string>()
+    const lastPlace = new Map<string, number>()
+    for (const s of sessions) {
+      if (moves.has(s)) continue
+      const folder = folderOf(s)
+      occupied.add(folder)
+      const order = orderOf(s)
+      if (order !== undefined) lastPlace.set(folder, Math.max(order, lastPlace.get(folder) ?? order))
+    }
+    // The new place of each placed session that joins an occupied folder; undefined drops its place.
+    const places = new Map<StoredSession, number | undefined>()
+    const nextPlace = new Map<string, number>()
+    const byPlace = (a: StoredSession, b: StoredSession): number =>
+      compareSessions({ name: a.name, order: orderOf(a) }, { name: b.name, order: orderOf(b) })
+    const joining = [...moves.keys()].filter((s) => occupied.has(moves.get(s)!) && orderOf(s) !== undefined).sort(byPlace)
+    for (const s of joining) {
+      const folder = moves.get(s)!
+      const last = lastPlace.get(folder)
+      if (last === undefined) {
+        places.set(s, undefined)
+        continue
+      }
+      const place = nextPlace.get(folder) ?? last + 1
+      places.set(s, place)
+      nextPlace.set(folder, place + 1)
+    }
+
+    this.persist(
+      sessions.map((s) => {
+        const folder = moves.get(s)
+        if (folder === undefined) return s
+        if (!places.has(s)) return { ...s, folder }
+        const order = places.get(s)
+        return order === undefined ? { ...withoutOrder(s), folder } : { ...s, folder, order }
+      })
+    )
+    return moves.size
   }
 
   importHosts(hosts: SshConfigHost[], defaultUser: string): number {
