@@ -327,6 +327,22 @@ describe('SessionStore — order within a folder', () => {
     expect(places(store)).toEqual({ a: 'test#0', b: 'test / eu#0' })
   })
 
+  it('puts the placed sessions of a merged folder after the places of the folder it joins', () => {
+    const { store, ids } = withSessions({ a0: 'a', a1: 'a', a2: 'a', b0: 'b', b1: 'b', bx: 'b' })
+    store.arrange('a', [ids.a2, ids.a0, ids.a1])
+    store.arrange('b', [ids.b1, ids.b0])
+    expect(store.moveFolder('a', 'b')).toBe(3)
+    expect(places(store)).toEqual({ a0: 'b#3', a1: 'b#4', a2: 'b#2', b0: 'b#1', b1: 'b#0', bx: 'b#-' })
+  })
+
+  it('gives up the places of sessions that join a folder kept in name order', () => {
+    const { store, ids } = withSessions({ x: 'lab / eu', y: 'lab / eu', z: 'lab', w: 'lab / us' })
+    store.arrange('lab / eu', [ids.y, ids.x])
+    store.arrange('lab / us', [ids.w])
+    expect(store.moveFolder('lab / eu', 'lab')).toBe(2)
+    expect(places(store)).toEqual({ x: 'lab#-', y: 'lab#-', z: 'lab#-', w: 'lab / us#0' })
+  })
+
   it('puts a copy at the place of the session it was made from', () => {
     const { store, ids } = withSessions({ a: 'lab', b: 'lab' })
     store.arrange('lab', [ids.b, ids.a])

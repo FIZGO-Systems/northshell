@@ -50,6 +50,8 @@ interface MenuState {
   items: MenuEntry[]
 }
 
+type Placed = ReturnType<typeof placeSession>
+
 /** Marks a drag as one of the sidebar's own rows; it carries nothing a text field could take. */
 const DRAG_TYPE = 'application/x-northshell-row'
 
@@ -90,6 +92,8 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
   const [dropPath, setDropPath] = useState<string | null>(null)
   // The session row a dragged session is over, and the side of it the drop goes to.
   const [dropRow, setDropRow] = useState<{ id: string; after: boolean } | null>(null)
+  // The event repeats while the pointer rests on a row: the place is worked out once for each half of it.
+  const lastPlacing = useRef<{ sessions: SessionConfig[]; id: string; targetId: string; after: boolean; placed: Placed } | null>(null)
 
   const startDrag = (e: DragEvent, item: DragItem): void => {
     e.stopPropagation()
@@ -105,6 +109,15 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
     setDrag(null)
     setDropPath(null)
     setDropRow(null)
+    lastPlacing.current = null
+  }
+
+  const placing = (id: string, targetId: string, after: boolean): Placed => {
+    const last = lastPlacing.current
+    if (last && last.sessions === sessions && last.id === id && last.targetId === targetId && last.after === after) return last.placed
+    const placed = placeSession(sessions, id, targetId, after)
+    lastPlacing.current = { sessions, id, targetId, after, placed }
+    return placed
   }
 
   /** For a row that enters a folder and for one that moves over it: both have to accept the drop. */
@@ -126,12 +139,12 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
    * A session dragged over a session row takes the place before or after it, by the half of the
    * row the pointer is in. A dragged folder is left to the folder the row is in.
    */
-  const rowDrop = (e: DragEvent, row: SessionConfig): { after: boolean; placed: ReturnType<typeof placeSession> } | null => {
+  const rowDrop = (e: DragEvent, row: SessionConfig): { after: boolean; placed: Placed } | null => {
     const item = dragged.current
     if (!item || item.kind !== 'session' || !e.dataTransfer.types.includes(DRAG_TYPE)) return null
     const box = e.currentTarget.getBoundingClientRect()
     const after = e.clientY > box.top + box.height / 2
-    return { after, placed: placeSession(sessions, item.id, row.id, after) }
+    return { after, placed: placing(item.id, row.id, after) }
   }
 
   const dragOverRow = (e: DragEvent, row: SessionConfig): void => {
@@ -234,9 +247,11 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
     { label: t('delete'), icon: <Trash2 size={14} />, danger: true, onClick: () => remove(s) }
   ]
 
+  const isArranged = (path: string): boolean => sessions.some((s) => s.folder === path && s.order !== undefined)
+
   /** Offered only where some session was put in place by hand: elsewhere the names already decide. */
   const sortMenu = (path: string): MenuEntry[] =>
-    sessions.some((s) => s.folder === path && s.order !== undefined)
+    isArranged(path)
       ? [{ label: t('sortSessionsByName'), icon: <ArrowDownAZ size={14} />, onClick: () => void arrangeSessions(path, []) }]
       : []
 
@@ -303,7 +318,9 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
     const isCollapsed = collapsed.has(path)
     const isDragging = drag?.kind === 'folder' && drag.path === path
     // The group of sessions without a folder has no menu of its own, except to put it back in name order.
-    const menuItems = folder ? folderMenu(path) : sortMenu(path)
+    // The menu is made when it is opened: the sidebar draws again often while something is dragged.
+    const menuItems = (): MenuEntry[] => (folder ? folderMenu(path) : sortMenu(path))
+    const hasMenu = Boolean(folder) || isArranged(path)
     return (
       <div
         key={folder ? path : '__loose'}
@@ -318,7 +335,7 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
           draggable={Boolean(folder)}
           onDragStart={folder && ((e) => startDrag(e, { kind: 'folder', path }))}
           onDragEnd={folder && endDrag}
-          onContextMenu={menuItems.length > 0 ? (e) => showMenu(e, menuItems) : undefined}
+          onContextMenu={hasMenu ? (e) => showMenu(e, menuItems()) : undefined}
         >
           <button onClick={() => toggleFolder(path)} aria-expanded={!isCollapsed} title={path || undefined}>
             {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
@@ -326,7 +343,7 @@ export function Sidebar({ onCollapse }: { onCollapse: () => void }) {
           </button>
           <span className="count">{total}</span>
           {folder && (
-            <button className="icon-btn sm folder-more" onClick={(e) => showMenu(e, menuItems)} title={t('more')}>
+            <button className="icon-btn sm folder-more" onClick={(e) => showMenu(e, menuItems())} title={t('more')}>
               <MoreHorizontal size={13} />
             </button>
           )}
