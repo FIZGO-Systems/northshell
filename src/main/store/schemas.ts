@@ -127,6 +127,8 @@ export const settingsShape = z.object({
     scrollback: z.number().int().min(100).max(200000),
     copyOnSelect: z.boolean(),
     pasteOnRightClick: z.boolean(),
+    optionAsMeta: z.boolean(),
+    mouseReporting: z.boolean(),
     terminalBanner: z.boolean(),
     outputHighlight: z.boolean(),
     localShell: z.string().max(512),

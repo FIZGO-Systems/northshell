@@ -249,6 +249,8 @@ export function SettingsDialog() {
           label={t('rightClickPaste')}
           hint={t('rightClickPasteHint')}
         />
+        <Switch on={settings.optionAsMeta} onChange={(v) => update({ optionAsMeta: v })} label={t('optionAsMeta')} hint={t('optionAsMetaHint')} />
+        <Switch on={settings.mouseReporting} onChange={(v) => update({ mouseReporting: v })} label={t('mouseReporting')} hint={t('mouseReportingHint')} />
         <Switch
           on={settings.selectAllPicksCommand}
           onChange={(v) => update({ selectAllPicksCommand: v })}

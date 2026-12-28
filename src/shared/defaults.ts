@@ -13,6 +13,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   scrollback: 10000,
   copyOnSelect: false,
   pasteOnRightClick: false,
+  optionAsMeta: false,
+  mouseReporting: false,
   terminalBanner: false,
   outputHighlight: false,
   localShell: '',

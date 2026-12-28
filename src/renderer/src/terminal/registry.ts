@@ -49,6 +49,7 @@ let inputHandler: InputHandler = () => undefined
 let webglCount = 0
 let highlightOn = false
 let selectAllPicksCommand = true
+let mouseReporting = false
 const IS_MAC = /Mac/.test(navigator.userAgent)
 /** A key's selection snapshot is only good for the input that key produces (paste arrives a bit later). */
 const KEY_SELECTION_TTL_MS = 1000
@@ -161,6 +162,46 @@ function writeOutput(entry: TermEntry, data: string | Uint8Array): void {
   else entry.term.write(data)
 }
 
+/**
+ * With mouse reporting off, a press selects text even while vim, mc or htop track the mouse.
+ * xterm only does that when its "force selection" modifier is held, so the press is kept from
+ * xterm and handed on as a copy that carries the modifier. The wheel still reaches the program.
+ */
+function selectInsteadOfReporting(entry: TermEntry, ev: MouseEvent): void {
+  if (mouseReporting || entry.term.modes.mouseTrackingMode === 'none') return
+  // Already forced: by the user, or this is the copy made below.
+  if (IS_MAC ? ev.altKey : ev.shiftKey) return
+  ev.stopPropagation()
+  ev.preventDefault()
+  ev.target?.dispatchEvent(
+    new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+      detail: ev.detail,
+      screenX: ev.screenX,
+      screenY: ev.screenY,
+      clientX: ev.clientX,
+      clientY: ev.clientY,
+      button: ev.button,
+      buttons: ev.buttons,
+      ctrlKey: ev.ctrlKey,
+      metaKey: ev.metaKey,
+      altKey: IS_MAC || ev.altKey,
+      shiftKey: !IS_MAC || ev.shiftKey
+    })
+  )
+}
+
+/** Settings the registry reads on each key or click, not through xterm's options. */
+function applyInputSettings(s: AppSettings): void {
+  selectAllPicksCommand = s.selectAllPicksCommand
+  mouseReporting = s.mouseReporting
+  // The text cursor stays over a program that tracks the mouse: a drag selects there too.
+  document.documentElement.classList.toggle('term-select-always', !s.mouseReporting)
+}
+
 function optionsFrom(s: AppSettings): ITerminalOptions {
   return {
     fontFamily: `"${s.fontFamily}", "JetBrains Mono", Menlo, monospace`,
@@ -172,7 +213,7 @@ function optionsFrom(s: AppSettings): ITerminalOptions {
     scrollback: s.scrollback,
     theme: getTerminalTheme(s.terminalTheme).theme,
     allowProposedApi: true,
-    macOptionIsMeta: true,
+    macOptionIsMeta: s.optionAsMeta,
     macOptionClickForcesSelection: true,
     drawBoldTextInBrightColors: true,
     minimumContrastRatio: 1,
@@ -191,7 +232,7 @@ export const registry = {
   },
 
   create(tabId: string, settings: AppSettings): TermEntry {
-    selectAllPicksCommand = settings.selectAllPicksCommand
+    applyInputSettings(settings)
     const term = new Terminal(optionsFrom(settings))
     const fit = new FitAddon()
     const search = new SearchAddon()
@@ -256,7 +297,14 @@ export const registry = {
     entry.term.open(host)
     entry.opened = true
     // A click starts a new selection (or drops it): a key's snapshot from before no longer applies.
-    host.addEventListener('mousedown', () => (entry.keySelection = null), true)
+    host.addEventListener(
+      'mousedown',
+      (ev) => {
+        entry.keySelection = null
+        selectInsteadOfReporting(entry, ev)
+      },
+      true
+    )
     if (webglCount < MAX_WEBGL) {
       try {
         const webgl = new WebglAddon()
@@ -322,7 +370,7 @@ export const registry = {
   },
 
   applySettings(settings: AppSettings): void {
-    selectAllPicksCommand = settings.selectAllPicksCommand
+    applyInputSettings(settings)
     const opts = optionsFrom(settings)
     for (const [id, entry] of entries) {
       entry.term.options = opts

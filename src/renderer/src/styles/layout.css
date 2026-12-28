@@ -508,6 +508,11 @@
   height: 100%;
 }
 
+/* Mouse reporting off: a drag selects text over vim or mc too, so the text cursor stays. */
+.term-select-always .term-host .xterm.enable-mouse-events {
+  cursor: text;
+}
+
 .term-host .xterm-viewport {
   background-color: transparent !important;
 }

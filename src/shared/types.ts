@@ -77,6 +77,10 @@ export interface AppSettings {
   copyOnSelect: boolean
   /** Right click pastes (or copies the selection) instead of opening the terminal menu. */
   pasteOnRightClick: boolean
+  /** Option sends Esc+key (readline's Meta) instead of typing the layout's character, e.g. # or @. */
+  optionAsMeta: boolean
+  /** vim, mc or htop get mouse clicks. Off: a click or drag always selects text, they only get the wheel. */
+  mouseReporting: boolean
   /** MobaXterm-style info box printed when an SSH session connects. */
   terminalBanner: boolean
   /** MobaXterm-style colouring of IPs, URLs and keywords in terminal output. */
