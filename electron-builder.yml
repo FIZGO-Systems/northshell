@@ -10,6 +10,8 @@ files:
   - "!**/*.map"
 asarUnpack:
   - node_modules/node-pty/**
+# No update feed: the app has no updater, so no app-update.yml is written into the bundle.
+publish: null
 electronLanguages:
   - en
   - ru

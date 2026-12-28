@@ -6,7 +6,6 @@
 
 A free, open-source MobaXterm alternative for macOS: an SSH client and terminal with an SFTP file browser, a built-in remote file editor and live server monitoring in one window.
 
-[![Release](https://img.shields.io/github/v/release/nikserbur/northshell?label=release&color=3d8bff)](https://github.com/nikserbur/northshell/releases/latest)
 [![Platform](https://img.shields.io/badge/macOS-13%2B%20·%20Apple%20Silicon-555)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
@@ -92,29 +91,14 @@ MobaXterm is a popular all-in-one SSH tool, but it only runs on Windows. Northsh
 
 You need macOS 13 Ventura or later and a Mac with Apple Silicon (M1, M2, M3 or M4).
 
-### One command
+### From source
 
-Open Terminal (`⌘Space`, type “Terminal”), paste this and press Return:
+This fork has no prebuilt downloads and no built-in updater: the app never downloads or installs anything by itself. [Build the DMG from source](#building-from-source), then:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/nikserbur/northshell/main/scripts/install.sh | bash
-```
-
-It downloads the latest version, checks its SHA-256, puts Northshell into Applications and starts it. macOS doesn't block the app, because that warning only applies to files downloaded through a browser. You can [read the script](scripts/install.sh) first.
-
-### With the DMG
-
-1. Download `Northshell-<version>-arm64.dmg` (about 112 MB) from the **Assets** list of the [latest release](https://github.com/nikserbur/northshell/releases/latest).
-2. Open it and drag **Northshell** onto the **Applications** folder.
-3. Eject the disk image, then allow the [first launch](#first-launch).
+1. Open `dist/Northshell-<version>-arm64.dmg` and drag **Northshell** onto the **Applications** folder.
+2. Eject the disk image, then allow the [first launch](#first-launch).
 
 <img src="docs/screenshots/install-dmg.png" width="560" alt="Drag Northshell into Applications" />
-
-To check the download, compare its SHA-256 with [SHA256SUMS.txt](https://github.com/nikserbur/northshell/releases/latest/download/SHA256SUMS.txt) from the same release:
-
-```bash
-shasum -a 256 ~/Downloads/Northshell-*-arm64.dmg
-```
 
 ### First launch
 
@@ -133,9 +117,7 @@ When you save a password for the first time, macOS asks whether Northshell may u
 
 ### Updating
 
-From 1.6.1 on, updates need no Terminal. Northshell tells you when a new version is out, and **Update and restart** downloads it, checks its SHA-256, replaces the app and starts the new version. Sessions and settings are kept, and it asks first if tabs are open.
-
-It checks at launch and once a day, talking only to github.com; you can turn this off in **Settings → About**. To get to 1.6.1 from an older version, run the [one command](#one-command) once.
+There is no updater in the app. To update, pull the source, [build the DMG](#building-from-source) again and replace Northshell in Applications. Sessions and settings are kept.
 
 ### Uninstalling
 
@@ -216,7 +198,7 @@ Screenshots were taken against a demo project; host and user names are placehold
 - HTTP environments write their curl headers to a private temporary folder (owner-only permissions) that is deleted when the tab closes.
 - The environment's token never reaches the interface or curl's command line, and the request log masks credentials. Collections, variables and cookies are stored owner-only but **not encrypted**, so keep secrets in `$TOKEN`; a token typed into a form is saved as typed.
 - A collection file or a pasted curl command cannot choose a local file to send: the file has to be picked by hand.
-- Updates come only from this repository's GitHub releases over HTTPS and must match the release's SHA-256 and the app's identifier and version, or the installed app stays as it is.
+- The app has no updater: it never checks for, downloads or installs a new version by itself.
 
 App data lives in `~/Library/Application Support/Northshell/` (`sessions.json`, `commands.json`, `settings.json`, `known_hosts.json`, `http-workspace.json`, `http-cookies/`).
 
@@ -284,8 +266,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - **Install with one command:** it downloads the latest version, checks it, puts it into Applications and starts it, and macOS doesn't block it.
 - **Updates inside the app:** a new version offers itself, and one button installs it and restarts, with no Terminal and no “Open Anyway”. You can turn the check off in Settings.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.6.1)
-
 </details>
 
 <details>
@@ -297,8 +277,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - **HTTP client on a par with Postman and Insomnia:** a full-window workspace, collections with folders, import from Postman and Insomnia, export to Postman, persistent history and variables, auth settings, every body type including multipart and GraphQL, cookies, checks and value capture, folder runs, a time breakdown, curl's log, HTML and image preview, saving responses, code for other tools.
 - **Command line:** `⌘A` selects the command you are typing (again: all output); `⌫` deletes it and typing replaces it, and a part selected with the mouse works the same way. `Ctrl+A` jumps to the line start again.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.6.0)
-
 </details>
 
 <details>
@@ -309,8 +287,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - **SFTP** follows `cd` in the terminal.
 - **Fixed:** macOS servers showed about 1.5 GB less memory than Activity Monitor.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.5.1)
-
 </details>
 
 <details>
@@ -318,8 +294,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 
 - **Command library** (`⇧⌘L`): shared and per-connection commands, `{{placeholders}}`, a plain `commands.json`, import and export.
 - **HTTP environments:** a local terminal with `$BASE_URL`, `$TOKEN` from the Keychain and default curl headers.
-
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.4.0)
 
 </details>
 
@@ -329,8 +303,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - New name; sessions and settings move over on first launch.
 - Installation guide, FAQ, comparison with other Mac SSH clients.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.3.0)
-
 </details>
 
 <details>
@@ -339,16 +311,12 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - MobaXterm theme, output highlighting and an info box on connect.
 - A status bar that never clips, and icon-only buttons in narrow panels.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.2.0)
-
 </details>
 
 <details>
 <summary><b>1.1.0</b> · Oct 12, 2026 · Visual Studio and Windows 95 themes</summary>
 
 - Two new themes, a theme picker with previews, hover tooltips with shortcuts, resizable side panels.
-
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.1.0)
 
 </details>
 
@@ -358,8 +326,6 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 - Saved sessions; password, key, agent and 2FA login; Keychain secrets and host key checks.
 - Terminal tabs with MultiExec, an SFTP browser with a built-in editor, server monitoring with no agent.
 
-[Release page](https://github.com/nikserbur/northshell/releases/tag/v1.0.0)
-
 </details>
 
 ## Building from source
@@ -367,7 +333,7 @@ The app is not notarized by Apple. See [First launch](#first-launch) for the one
 Requires macOS, Node.js 22 or later and the Xcode Command Line Tools.
 
 ```bash
-git clone https://github.com/nikserbur/northshell.git
+git clone https://github.com/FIZGO-Systems/northshell.git
 cd northshell
 npm install
 npm run dev      # run with hot reload
@@ -381,7 +347,7 @@ Built with Electron, React, TypeScript, xterm.js, ssh2, node-pty and CodeMirror.
 
 ## Questions and bug reports
 
-Found a bug or have a question? [Open an issue](https://github.com/nikserbur/northshell/issues).
+Found a bug or have a question? [Open an issue](https://github.com/FIZGO-Systems/northshell/issues).
 
 ## License
 
